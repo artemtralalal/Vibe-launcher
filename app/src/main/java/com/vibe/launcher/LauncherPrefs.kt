@@ -540,6 +540,52 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getString("gesture_recent_slots", "") ?: ""
         set(v) = prefs.edit().putString("gesture_recent_slots", v).apply()
 
+    // Liquid Glass
+    var glassEnabled: Boolean
+        get() = prefs.getBoolean("glass_enabled", true)
+        set(v) = prefs.edit().putBoolean("glass_enabled", v).apply()
+    var glassIconEdges: Boolean
+        get() = prefs.getBoolean("glass_icon_edges", true)
+        set(v) = prefs.edit().putBoolean("glass_icon_edges", v).apply()
+    var glassOpacity: Int
+        get() = prefs.getInt("glass_opacity", 45)
+        set(v) = prefs.edit().putInt("glass_opacity", v.coerceIn(5, 95)).apply()
+    var glassBlur: Int
+        get() = prefs.getInt("glass_blur", 40)
+        set(v) = prefs.edit().putInt("glass_blur", v.coerceIn(0, 100)).apply()
+    var glassHighlight: Int
+        get() = prefs.getInt("glass_highlight", 55)
+        set(v) = prefs.edit().putInt("glass_highlight", v.coerceIn(0, 100)).apply()
+    var glassBorder: Int
+        get() = prefs.getInt("glass_border", 40)
+        set(v) = prefs.edit().putInt("glass_border", v.coerceIn(0, 100)).apply()
+    var glassColor: Int
+        get() = prefs.getInt("glass_color", 0xFFFFFFFF.toInt())
+        set(v) = prefs.edit().putInt("glass_color", v).apply()
+
+    // Notification shade
+    var shadeEnabled: Boolean
+        get() = prefs.getBoolean("shade_enabled", true)
+        set(v) = prefs.edit().putBoolean("shade_enabled", v).apply()
+    var shadeGlassCards: Boolean
+        get() = prefs.getBoolean("shade_glass_cards", true)
+        set(v) = prefs.edit().putBoolean("shade_glass_cards", v).apply()
+    var shadeGrouping: Boolean
+        get() = prefs.getBoolean("shade_grouping", true)
+        set(v) = prefs.edit().putBoolean("shade_grouping", v).apply()
+    var shadeStacking: Boolean
+        get() = prefs.getBoolean("shade_stacking", true)
+        set(v) = prefs.edit().putBoolean("shade_stacking", v).apply()
+    var shadeAnimSpeed: Int
+        get() = prefs.getInt("shade_anim_speed", 100)
+        set(v) = prefs.edit().putInt("shade_anim_speed", v.coerceIn(40, 200)).apply()
+    var shadeBlur: Int
+        get() = prefs.getInt("shade_blur", 50)
+        set(v) = prefs.edit().putInt("shade_blur", v.coerceIn(0, 100)).apply()
+    var shadeSwipeSensitivity: Int
+        get() = prefs.getInt("shade_swipe_sensitivity", 100)
+        set(v) = prefs.edit().putInt("shade_swipe_sensitivity", v.coerceIn(40, 200)).apply()
+
     fun getCloseAnim(key: String): String = prefs.getString("close_anim_$key", "") ?: ""
     fun setCloseAnim(key: String, value: String) { prefs.edit().putString("close_anim_$key", value).apply() }
     fun getOpenAnim(key: String): String = prefs.getString("open_anim_$key", "") ?: ""
