@@ -549,6 +549,9 @@
                         <TextView android:id="@+id/shatterStrengthLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Сила отскока/распада иконок: 100%" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
                         <SeekBar android:id="@+id/shatterStrengthSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200"/>
                         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/hyperosThemeSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Тема HyperOS 4 (пузырьковый распад иконок)" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/devNewMenuSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Новое меню рабочего стола (для разработчиков)" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/gestureNavSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Жестовая навигация (свайп вверх = недавние)" android:textColor="@color/white"/>
+                        <Button android:id="@+id/recentsStyleBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Стиль недавних: вертикальный"/>
                         <LinearLayout android:id="@+id/animStudioBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:background="@drawable/bg_anim_grid" android:padding="10dp">
                             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Прилёт и улёт иконок" android:textColor="@color/white" android:textStyle="bold" android:textSize="22sp"/>
                             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Редактор перспективы, точек нажатия, углов и траектории" android:textColor="#CCFFFFFF" android:textSize="12sp" android:layout_marginBottom="8dp"/>
@@ -1139,5 +1142,26 @@
                 android:text="Пустой рабочий стол" />
         </LinearLayout>
     </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/recentsOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:clickable="true"
+        android:focusable="true"
+        android:background="#66000000">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:padding="16dp">
+            <TextView android:id="@+id/recentsTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Недавние" android:textColor="@color/white" android:textSize="20sp" android:textStyle="bold" android:padding="8dp"/>
+            <HorizontalScrollView android:id="@+id/recentsHScroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+                <LinearLayout android:id="@+id/recentsContainer" android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:padding="8dp"/>
+            </HorizontalScrollView>
+            <Button android:id="@+id/recentsClearBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Очистить всё"/>
+        </LinearLayout>
+    </FrameLayout>
 
 </FrameLayout>
