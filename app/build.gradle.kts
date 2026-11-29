@@ -11,8 +11,8 @@ android {
         applicationId = "com.vibe.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 91
-        versionName = "1.62-beta"
+        versionCode = 92
+        versionName = "1.63-beta"
     }
 
     buildTypes {
