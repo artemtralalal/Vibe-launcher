@@ -24,9 +24,12 @@ class LockAccessibilityService : AccessibilityService() {
         } else false
     }
 
+    fun recentsNow(): Boolean = performGlobalAction(GLOBAL_ACTION_RECENTS)
+
     companion object {
         @Volatile var instance: LockAccessibilityService? = null
         fun lock(): Boolean = instance?.lockNow() == true
+        fun recents(): Boolean = instance?.recentsNow() == true
         fun isEnabled(): Boolean = instance != null
     }
 }
