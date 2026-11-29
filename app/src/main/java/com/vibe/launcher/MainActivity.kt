@@ -3225,11 +3225,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.76-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.77-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Drag-закрытие использует скорость закрытия из настроек (closeDuration), а не фиксированную быструю.
-                • Порог drag смягчён, чтобы окно можно было перехватить до завершения открытия.
-                • Overlay-полоска поверх других приложений: увеличена зона касания, добавлен onTaskRemoved.
+                • Отскок иконки после drag-закрытия учитывает направление/скорость прилёта окна.
+                • Меню рабочего стола не всплывает при активном drag/перетаскивании.
+                • Мелкая полировка анимаций drag-закрытия.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3370,11 +3370,22 @@ class MainActivity : AppCompatActivity() {
                                 val iv = closeKey?.let { findIconViewForKey(it) }
                                 if (iv != null) {
                                     iv.alpha = 1f
-                                    iv.rotationX = 0f; iv.rotationY = 0f; iv.rotation = 0f
+                                    iv.rotation = 0f
+                                    iv.rotationX = 0f; iv.rotationY = 0f
                                     iv.translationX = 0f; iv.translationY = 0f
                                     iv.animate().cancel()
-                                    iv.scaleX = 0.86f; iv.scaleY = 0.86f
-                                    iv.animate().scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(OvershootInterpolator(1.8f)).start()
+                                    val d = resources.displayMetrics.density
+                                    // bounce direction follows window arrival direction
+                                    val nx = (vx / 2200f).coerceIn(-1f, 1f)
+                                    val ny = (vy / 2200f).coerceIn(-1f, 1f)
+                                    val impact = (vDist / 3500f).coerceIn(0.25f, 1f)
+                                    iv.translationX = nx * 6f * d * impact
+                                    iv.translationY = ny * 4f * d * impact
+                                    iv.rotation = nx * 10f * impact
+                                    iv.scaleX = 0.84f; iv.scaleY = 0.84f
+                                    iv.animate().translationX(0f).translationY(0f).rotation(0f)
+                                        .scaleX(1f).scaleY(1f)
+                                        .setDuration(320).setInterpolator(OvershootInterpolator(1.6f)).start()
                                 }
                             }.start()
                     } else {
@@ -3403,6 +3414,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onLongPress(e: MotionEvent) {
                 if (settingsOverlay.isVisible || appDrawer.isVisible) return
+                if (pageDragActive || draggedKey != null || openGestureDragging) return
                 if (!isPointOnAppIcon(e.rawX, e.rawY)) showHomeCustomize()
             }
 
