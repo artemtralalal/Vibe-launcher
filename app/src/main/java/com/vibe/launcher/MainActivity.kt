@@ -3161,12 +3161,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.69-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.70-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Убрано неудачное меню недавних; оставлен жест свайп вверх от полоски для действия домой/закрыть.
-                • Полоска жестов увеличена и реагирует на свайп; учитывает соотношение сторон.
-                • Меню рабочего стола: только старое круговое меню с подписями.
-                • Сервис спецвозможностей доступен в настройках для жестов/блокировки.
+                • Жест от полоски теперь динамический: окно следует за пальцем, смещается/вращается по направлению свайпа и улетает с инерцией.
+                • Убрано неудачное меню недавних; оставлен свайп домой/закрыть.
+                • Меню рабочего стола: старое круговое с подписями.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3184,13 +3183,77 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupGestures() {
+        var gestureView: View? = null
+        var gestureVT: android.view.VelocityTracker? = null
+        var gStartX = 0f; var gStartY = 0f
         findViewById<View?>(R.id.gestureBar)?.setOnTouchListener { v, ev ->
+            val d = resources.displayMetrics.density
             when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { v.tag = ev.rawY; true }
+                MotionEvent.ACTION_DOWN -> {
+                    gStartX = ev.rawX; gStartY = ev.rawY
+                    gestureVT?.recycle(); gestureVT = android.view.VelocityTracker.obtain()
+                    gestureVT?.addMovement(ev)
+                    val w = (root.width * 0.72f).toInt().coerceAtLeast((220*d).toInt())
+                    val h = (root.height * 0.42f).toInt().coerceAtLeast((180*d).toInt())
+                    val gv = View(this).apply {
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            cornerRadius = 28f * d
+                            setColor(0xFF2C2C2E.toInt())
+                            setStroke((1*d).toInt(), 0x55FFFFFF)
+                        }
+                        alpha = 0.95f
+                        elevation = 120f
+                    }
+                    val lp = FrameLayout.LayoutParams(w, h)
+                    lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+                    lp.bottomMargin = (72*d).toInt()
+                    root.addView(gv, lp)
+                    gv.scaleX = 0.35f; gv.scaleY = 0.35f; gv.alpha = 0f
+                    gv.animate().alpha(0.96f).scaleX(0.55f).scaleY(0.55f).setDuration(120).start()
+                    gestureView = gv
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    gestureVT?.addMovement(ev)
+                    val gv = gestureView ?: return@setOnTouchListener true
+                    val dx = ev.rawX - gStartX
+                    val dy = gStartY - ev.rawY
+                    val progress = (dy / (root.height * 0.45f)).coerceIn(0f, 1f)
+                    val scale = 0.55f + progress * 0.35f
+                    gv.scaleX = scale; gv.scaleY = scale
+                    gv.translationX = dx * (0.9f + progress * 0.3f)
+                    gv.translationY = -dy * 0.85f
+                    gv.rotation = (dx / root.width.coerceAtLeast(1)) * 18f
+                    gv.alpha = (0.96f - progress * 0.08f).coerceIn(0.7f, 0.96f)
+                    true
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val startY = (v.tag as? Float) ?: ev.rawY
-                    val dy = startY - ev.rawY
-                    if (dy > 30 * resources.displayMetrics.density) performHomeGesture()
+                    gestureVT?.addMovement(ev)
+                    gestureVT?.computeCurrentVelocity(1000)
+                    val vx = gestureVT?.xVelocity ?: 0f
+                    val vy = gestureVT?.yVelocity ?: 0f
+                    gestureVT?.recycle(); gestureVT = null
+                    val gv = gestureView; gestureView = null
+                    if (gv != null) {
+                        val dy = gStartY - ev.rawY
+                        val threshold = 50f * d
+                        if (dy > threshold || vy < -800f) {
+                            val targetX = gv.translationX + vx * 0.18f
+                            val targetY = gv.translationY + vy * 0.18f - root.height * 0.25f
+                            gv.animate().translationX(targetX).translationY(targetY)
+                                .scaleX(0.18f).scaleY(0.18f).alpha(0f)
+                                .rotation(gv.rotation + (vx / 2000f) * 20f)
+                                .setDuration(320).setInterpolator(DecelerateInterpolator(1.6f))
+                                .withEndAction {
+                                    try { root.removeView(gv) } catch (_: Exception) {}
+                                    performHomeGesture()
+                                }.start()
+                        } else {
+                            gv.animate().translationX(0f).translationY(0f).scaleX(0.35f).scaleY(0.35f).alpha(0f).rotation(0f)
+                                .setDuration(180).setInterpolator(DecelerateInterpolator(1.8f))
+                                .withEndAction { try { root.removeView(gv) } catch (_: Exception) {} }.start()
+                        }
+                    }
                     true
                 }
                 else -> true
