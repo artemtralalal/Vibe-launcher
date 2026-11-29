@@ -233,6 +233,7 @@ class MainActivity : AppCompatActivity() {
     private var cameraGeniePending = false
     private var closeAnimator: android.animation.ValueAnimator? = null
     private val activeCloseAnims = mutableListOf<View>()
+    private val recentApps = ArrayDeque<String>()
     private var closeTargetView: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1428,6 +1429,14 @@ class MainActivity : AppCompatActivity() {
         findViewById<SeekBar?>(R.id.shatterStrengthSeek)?.let { bindSeek(it, prefs.shatterStrength, 0, 200) { v -> prefs.shatterStrength = v; findViewById<TextView?>(R.id.shatterStrengthLabel)?.text = "Сила отскока/распада иконок: ${v}%" } }
         findViewById<TextView?>(R.id.shatterStrengthLabel)?.text = "Сила отскока/распада иконок: ${prefs.shatterStrength}%"
         findViewById<SwitchMaterial?>(R.id.hyperosThemeSwitch)?.apply { isChecked = prefs.hyperosTheme; setOnCheckedChangeListener { _, c -> prefs.hyperosTheme = c } }
+        findViewById<SwitchMaterial?>(R.id.devNewMenuSwitch)?.apply { isChecked = prefs.devNewMenu; setOnCheckedChangeListener { _, c -> prefs.devNewMenu = c } }
+        findViewById<SwitchMaterial?>(R.id.gestureNavSwitch)?.apply { isChecked = prefs.gestureNav; setOnCheckedChangeListener { _, c -> prefs.gestureNav = c } }
+        fun updRecentsStyle() { findViewById<Button?>(R.id.recentsStyleBtn)?.text = "Стиль недавних: " + when(prefs.recentsStyle){ "horizontal"->"горизонтальный"; "stack"->"штабелирование"; else->"вертикальный" } }
+        updRecentsStyle()
+        findViewById<Button?>(R.id.recentsStyleBtn)?.setOnClickListener {
+            val styles = listOf("vertical" to "Вертикальный", "horizontal" to "Горизонтальный", "stack" to "Штабелирование")
+            AlertDialog.Builder(this).setTitle("Стиль недавних").setItems(styles.map{it.second}.toTypedArray()) { _, w -> prefs.recentsStyle = styles[w].first; updRecentsStyle() }.show()
+        }
         updateDrawerStyleLabel()
         findViewById<Button>(R.id.drawerStyleBtn).setOnClickListener { showDrawerStylePicker() }
         updateDrawerLayoutLabel()
@@ -2798,7 +2807,7 @@ class MainActivity : AppCompatActivity() {
             "miui13" -> "MIUI 13"; "oukitel" -> "Oukitel / Чистый Android"; "none" -> "Нет"; else -> prefs.unlockAnim
         }
         findViewById<TextView>(R.id.unlockAnimLabel).text = "Анимация разблокировки: $label"
-        val showOld = prefs.unlockAnim == "ios_old"
+        val showOld = prefs.unlockAnim == "ios_old" || prefs.unlockAnim == "hyperos4"
         findViewById<View?>(R.id.iosOldAnimSettings)?.isVisible = showOld
         findViewById<TextView?>(R.id.iosOldTopScaleLabel)?.text = "Масштаб верхних 3 рядов: ${prefs.iosOldTopScale}%"
         findViewById<TextView?>(R.id.iosOldBottomScaleLabel)?.text = "Масштаб нижних рядов: ${prefs.iosOldBottomScale}%"
@@ -3146,18 +3155,19 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.65-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.67-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Новая анимация разблокировки: HyperOS 4 (отдельный вариант).
-                • Параллельные анимации закрытия: каждый close в своём overlay, не обрывается при быстром открытии другого приложения, плавное замедление в конце.
-                • Соотношение сторон/отступы экрана теперь применяются и к настройкам/оверлеям.
-                • Меню долгого нажатия по рабочему столу: размытие фона, кнопка настроек открывает настройки рабочего стола.
-                • Распад иконок: настраиваемая сила отскока/распада, опция темы HyperOS 4 (пузырьковый распад).
+                • HyperOS 4 разблокировка: ряды по очереди, масштаб настраивается, док-бар с отскоком.
+                • Параллельные анимации: новые окна перекрывают предыдущие close-overlay.
+                • Меню рабочего стола: старое круговое по умолчанию, новое — в режиме разработчика.
+                • MVP недавних: оверлей недавних, очистка, стили (верт./гор./штаб.), жест свайп вверх снизу (включается в настройках).
             """.trimIndent()
         } catch (_: Exception) { }
     }
 
     private fun setupGestures() {
+        findViewById<View?>(R.id.recentsClearBtn)?.setOnClickListener { recentApps.clear(); renderRecents() }
+        findViewById<View?>(R.id.recentsOverlay)?.setOnClickListener { hideRecents() }
         globalDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 if (settingsOverlay.isVisible || appDrawer.isVisible) return false
@@ -3177,6 +3187,9 @@ class MainActivity : AppCompatActivity() {
                 val dx = e2.x - e1.x
                 if (abs(dy) > abs(dx) && dy < -120 && abs(velocityY) > 200) {
                     if (!appDrawer.isVisible && !settingsOverlay.isVisible) {
+                        if (prefs.gestureNav && e1.y > root.height - 160 * resources.displayMetrics.density) {
+                            showRecents(); return true
+                        }
                         val iosMode = (prefs.drawerStyle == "ios" || prefs.drawerLayout == "ios")
                         if (iosMode && prefs.iosLibraryOpenMode == "swipe_up") { openDrawer(); return true }
                         if (prefs.drawerStyle != "button" && !iosMode) { openDrawer(); return true }
@@ -3330,6 +3343,7 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
+                    findViewById<View?>(R.id.recentsOverlay)?.isVisible == true -> hideRecents()
                     aodConfigView != null -> { try { aodConfigView?.animate()?.alpha(0f)?.setDuration(180)?.withEndAction { try { root.removeView(aodConfigView) } catch (_: Exception) {}; aodConfigView = null }?.start() } catch (_: Exception) { aodConfigView = null } }
                     aodView != null -> { hideAodWithAnimation() }
                     dockFolderPopup != null -> { try { root.removeView(dockFolderPopup) } catch (_: Exception) {}; dockFolderPopup = null }
@@ -3873,19 +3887,28 @@ class MainActivity : AppCompatActivity() {
                         val col = if (idx < gridChildCount) idx % cols else idx - gridChildCount
                         val isDock = idx >= gridChildCount
                         val d = resources.displayMetrics.density
+                        val speedF = (100f / prefs.iosOldSpeed.coerceIn(40, 220)).coerceIn(0.45f, 2.5f)
+                        val topScale = (prefs.iosOldTopScale.coerceIn(120, 400) / 100f)
+                        val bottomScale = (prefs.iosOldBottomScale.coerceIn(100, 180) / 100f)
                         if (isDock) {
-                            v.alpha = 0f; v.scaleX = 0.92f; v.scaleY = 0.92f; v.translationY = 36f * d
-                            v.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-                                .setStartDelay(220L + (col * 35L))
-                                .setDuration(420L)
-                                .setInterpolator(DecelerateInterpolator(2.2f)).start()
+                            v.alpha = 0f; v.scaleX = 1f; v.scaleY = 1f; v.translationY = 72f * d
+                            v.animate().alpha(1f).translationY(0f)
+                                .setStartDelay((420L * speedF + col * 30L).toLong())
+                                .setDuration((420L * speedF).toLong().coerceAtLeast(180L))
+                                .setInterpolator(OvershootInterpolator(0.9f)).start()
                         } else {
-                            val delay = (row * 55L + col * 18L).coerceAtMost(420L)
-                            v.alpha = 0f; v.scaleX = 1.08f; v.scaleY = 1.08f; v.translationY = 56f * d
+                            val scale = when (row) {
+                                0 -> topScale
+                                1 -> topScale * 0.92f + bottomScale * 0.08f
+                                2 -> topScale * 0.82f + bottomScale * 0.18f
+                                else -> bottomScale + (topScale - bottomScale) * (1f / (row + 1f)) * 0.25f
+                            }.coerceAtLeast(1f)
+                            val delay = (row * 120L * speedF).toLong()
+                            v.alpha = 0f; v.scaleX = scale; v.scaleY = scale; v.translationY = 44f * d
                             v.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
                                 .setStartDelay(delay)
-                                .setDuration(480L)
-                                .setInterpolator(DecelerateInterpolator(2.4f)).start()
+                                .setDuration((520L * speedF).toLong().coerceAtLeast(220L))
+                                .setInterpolator(DecelerateInterpolator(2.2f)).start()
                         }
                     }
                     "poco" -> {
@@ -4124,9 +4147,58 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) { onEnd() }
     }
 
+    private fun renderRecents() {
+        val container = findViewById<LinearLayout?>(R.id.recentsContainer) ?: return
+        container.removeAllViews()
+        val style = prefs.recentsStyle
+        container.orientation = if (style == "horizontal") LinearLayout.HORIZONTAL else LinearLayout.HORIZONTAL
+        val keys = recentApps.toList()
+        val d = resources.displayMetrics.density
+        keys.forEach { key ->
+            val app = findApp(key) ?: return@forEach
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding((12*d).toInt(), (12*d).toInt(), (12*d).toInt(), (12*d).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 20f*d; setColor(0x44222222) }
+            }
+            val icon = ImageView(this).apply {
+                setImageDrawable(app.icon)
+                layoutParams = LinearLayout.LayoutParams((72*d).toInt(), (72*d).toInt())
+            }
+            val label = TextView(this).apply { text = app.label; setTextColor(Color.WHITE); textSize = 12f; gravity = android.view.Gravity.CENTER }
+            card.addView(icon)
+            card.addView(label)
+            val lp = LinearLayout.LayoutParams((140*d).toInt(), (220*d).toInt())
+            lp.marginEnd = (12*d).toInt()
+            card.layoutParams = lp
+            card.setOnClickListener { hideRecents(); launchApp(app, icon, fromDrawer = false) }
+            card.setOnLongClickListener { recentApps.remove(key); renderRecents(); true }
+            container.addView(card)
+        }
+        if (keys.isEmpty()) {
+            container.addView(TextView(this).apply { text = "Нет недавних приложений"; setTextColor(0xCCFFFFFF.toInt()); textSize = 16f; setPadding((16*d).toInt(),(16*d).toInt(),(16*d).toInt(),(16*d).toInt()) })
+        }
+    }
+
+    private fun showRecents() {
+        val overlay = findViewById<View?>(R.id.recentsOverlay) ?: return
+        renderRecents()
+        overlay.alpha = 0f; overlay.isVisible = true
+        overlay.animate().alpha(1f).setDuration(180).start()
+        applyBlur(true)
+    }
+
+    private fun hideRecents() {
+        val overlay = findViewById<View?>(R.id.recentsOverlay) ?: return
+        overlay.animate().alpha(0f).setDuration(150).withEndAction { overlay.isVisible = false; overlay.alpha = 1f }.start()
+        clearBlur()
+    }
+
     private fun showHomeCustomize() {
         if (settingsOverlay.isVisible || appDrawer.isVisible) return
         val overlay = findViewById<View>(R.id.homeCustomizeOverlay)
+        findViewById<View?>(R.id.homeCustomizeRightBubbles)?.isVisible = prefs.devNewMenu
         overlay.alpha = 0f; overlay.isVisible = true
         overlay.animate().alpha(1f).setDuration(180).start()
         applyBlur(true)
@@ -5304,6 +5376,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun launchApp(app: AppEntry, iconView: View, fromDrawer: Boolean) {
         loadAppAnimIfAny(app.key)
+        recentApps.remove(app.key)
+        recentApps.addFirst(app.key)
+        while (recentApps.size > 20) recentApps.removeLast()
         val intent = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
             .setComponent(ComponentName(app.packageName, app.activityName))
@@ -5373,7 +5448,7 @@ class MainActivity : AppCompatActivity() {
     private fun playOpenAnimation(fromDrawer: Boolean, bounds: IntArray, color: Int, onEnd: () -> Unit) {
         openAnimating = true
         // Don't cancel parallel close animations - let them finish.
-        applyBlur(true)
+        if (prefs.flagshipAnimations) applyBlur(true) else clearBlur()
         scaleHomeForOpen(true)
         animateDock(false)
         expandOverlayToFullscreen()
@@ -5388,6 +5463,8 @@ class MainActivity : AppCompatActivity() {
         overlay.invalidateOutline()
         overlay.isVisible = true
         overlay.alpha = 1f
+        overlay.elevation = 100f
+        overlay.bringToFront()
 
         val screenW = root.width.toFloat().coerceAtLeast(1f)
         val screenH = root.height.toFloat().coerceAtLeast(1f)
@@ -5551,6 +5628,7 @@ class MainActivity : AppCompatActivity() {
         overlay.outlineProvider = src.outlineProvider
         overlay.elevation = src.elevation
         overlay.isVisible = true
+        overlay.elevation = 90f
         parent.addView(overlay)
         overlay.bringToFront()
         activeCloseAnims.add(overlay)
@@ -5937,10 +6015,12 @@ class MainActivity : AppCompatActivity() {
         val zoomMode = if (opening) prefs.openZoomMode else prefs.closeZoomMode
         val zoomAmt = if (opening) prefs.openZoomAmount else prefs.closeZoomAmount
         val zoomF = 1f + (zoomAmt.coerceIn(0,100) / 100f) * 0.18f
+        val hyper = prefs.hyperosTheme
+        val openScale = if (hyper) 0.93f else 0.88f
         val target = when (zoomMode) {
             "in" -> bs * zoomF
             "out" -> bs / zoomF
-            else -> if (opening) 0.88f * bs else bs
+            else -> if (opening) openScale * bs else bs
         }
         val alpha = if (opening) 0.72f else 1f
         val speed = (if (opening) prefs.openZoomSpeed else 100).coerceIn(20,200) / 100f
