@@ -222,6 +222,7 @@ class MainActivity : AppCompatActivity() {
     private var lastLaunchKey: String? = null
     private var lastLaunchBounds: IntArray? = null
     private var lastLaunchColor: Int = Color.DKGRAY
+    private var lastLaunchLandscape: Boolean = false
 
     private data class AnimPoint(var x: Float, var y: Float, var strength: Float)
     private val animWinPoints = mutableListOf<AnimPoint>()
@@ -235,6 +236,13 @@ class MainActivity : AppCompatActivity() {
     private val activeCloseAnims = mutableListOf<View>()
     private var openGestureDragging = false
     private var pendingOpenEnd: (() -> Unit)? = null
+    private val gestureBarHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val gestureBarFadeRunnable = Runnable { findViewById<View?>(R.id.gestureBar)?.animate()?.alpha(0.28f)?.setDuration(350)?.start() }
+    private var gestureHoldRunnable: Runnable? = null
+    private var gestureRecentsRunnable: Runnable? = null
+    private var gestureBarHolding = false
+    private var gestureRecentsShown = false
+    private var gestureRecentsPanel: LinearLayout? = null
     private var closeTargetView: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -326,6 +334,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         try { appWidgetHost?.startListening() } catch (_: Exception) {}
         updateGestureOverlayService()
+        updateSidebarUi()
         if (!widgetsRestored) { widgetsRestored = true; root.post { restoreWidgets() } }
         quickPanel.isVisible = false; settingsButton.isVisible = false
         quickPanel.isVisible = false
@@ -1470,9 +1479,34 @@ class MainActivity : AppCompatActivity() {
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
         }
+        findViewById<SeekBar?>(R.id.gestureBarOffsetXSeek)?.let { sb ->
+            sb.max = 400
+            sb.progress = (prefs.gestureBarOffsetX + 200).coerceIn(0, 400)
+            findViewById<TextView?>(R.id.gestureBarOffsetXLabel)?.text = "Смещение X: ${prefs.gestureBarOffsetX}dp"
+            sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) { prefs.gestureBarOffsetX = p - 200; findViewById<TextView?>(R.id.gestureBarOffsetXLabel)?.text = "Смещение X: ${prefs.gestureBarOffsetX}dp"; applyScreenInsets(); updateGestureOverlayService() } }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        findViewById<SeekBar?>(R.id.gestureBarOffsetYSeek)?.let { sb ->
+            sb.max = 240
+            sb.progress = (prefs.gestureBarOffsetY + 120).coerceIn(0, 240)
+            findViewById<TextView?>(R.id.gestureBarOffsetYLabel)?.text = "Смещение Y: ${prefs.gestureBarOffsetY}dp"
+            sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) { prefs.gestureBarOffsetY = p - 120; findViewById<TextView?>(R.id.gestureBarOffsetYLabel)?.text = "Смещение Y: ${prefs.gestureBarOffsetY}dp"; applyScreenInsets(); updateGestureOverlayService() } }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
         findViewById<Button?>(R.id.gestureBarColorWhiteBtn)?.setOnClickListener { prefs.gestureBarColor = 0xE6FFFFFF.toInt(); applyGestureBarAppearance(); updateGestureOverlayService() }
         findViewById<Button?>(R.id.gestureBarColorBlackBtn)?.setOnClickListener { prefs.gestureBarColor = 0xCC000000.toInt(); applyGestureBarAppearance(); updateGestureOverlayService() }
         findViewById<Button?>(R.id.gestureBarColorAutoBtn)?.setOnClickListener { prefs.gestureBarColor = prefs.accentColor; applyGestureBarAppearance(); updateGestureOverlayService() }
+        findViewById<SwitchMaterial?>(R.id.sidebarEnabledSwitch)?.apply { isChecked = prefs.sidebarEnabled; setOnCheckedChangeListener { _, c -> prefs.sidebarEnabled = c; updateSidebarUi() } }
+        findViewById<Button?>(R.id.sidebarSideBtn)?.apply {
+            text = "Сторона: ${if (prefs.sidebarSide == "right") "справа" else "слева"}"
+            setOnClickListener { prefs.sidebarSide = if (prefs.sidebarSide == "right") "left" else "right"; text = "Сторона: ${if (prefs.sidebarSide == "right") "справа" else "слева"}"; updateSidebarUi() }
+        }
         updateDrawerStyleLabel()
         findViewById<Button>(R.id.drawerStyleBtn).setOnClickListener { showDrawerStylePicker() }
         updateDrawerLayoutLabel()
@@ -1710,7 +1744,11 @@ class MainActivity : AppCompatActivity() {
                 gb.isVisible = prefs.gestureNav
                 applyGestureBarAppearance()
                 val lp = gb.layoutParams as? FrameLayout.LayoutParams
-                if (lp != null) { lp.bottomMargin = b + (8 * d).toInt(); gb.layoutParams = lp }
+                if (lp != null) {
+                    lp.bottomMargin = (b + (8 * d).toInt() + (prefs.gestureBarOffsetY * d).toInt()).coerceAtLeast(0)
+                    gb.layoutParams = lp
+                }
+                gb.translationX = prefs.gestureBarOffsetX * d
             }
             // Apply same aspect-ratio insets to settings and overlays
             fun applyInsetMargins(v: View?) {
@@ -3225,13 +3263,147 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.77-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.79-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Отскок иконки после drag-закрытия учитывает направление/скорость прилёта окна.
-                • Меню рабочего стола не всплывает при активном drag/перетаскивании.
-                • Мелкая полировка анимаций drag-закрытия.
+                • Полоска жестов: смещение X/Y, следование за пальцем, затухание, удержание для 4 слотов недавних, долгий hold для системных recents.
+                • Поворот окна в ландшафт для landscape-приложений при открытии/закрытии.
+                • MVP боковой панели HyperOS: тонкая полоска, панель до 15 приложений, запуск/удаление.
             """.trimIndent()
         } catch (_: Exception) { }
+    }
+
+    private fun getSidebarKeys(): MutableList<String> = prefs.sidebarApps.split("|").filter { it.isNotBlank() }.toMutableList()
+    private fun saveSidebarKeys(keys: List<String>) { prefs.sidebarApps = keys.take(15).joinToString("|") }
+    private fun updateSidebarUi() {
+        val strip = findViewById<View?>(R.id.sidebarStrip) ?: return
+        val panel = findViewById<View?>(R.id.sidebarPanel) ?: return
+        val enabled = prefs.sidebarEnabled
+        strip.isVisible = enabled
+        panel.isVisible = false
+        val right = prefs.sidebarSide == "right"
+        (strip.layoutParams as? FrameLayout.LayoutParams)?.let { it.gravity = android.view.Gravity.CENTER_VERTICAL or if (right) android.view.Gravity.END else android.view.Gravity.START; strip.layoutParams = it }
+        (panel.layoutParams as? FrameLayout.LayoutParams)?.let {
+            it.gravity = android.view.Gravity.CENTER_VERTICAL or if (right) android.view.Gravity.END else android.view.Gravity.START
+            it.marginStart = if (right) 0 else (10 * resources.displayMetrics.density).toInt()
+            it.marginEnd = if (right) (10 * resources.displayMetrics.density).toInt() else 0
+            panel.layoutParams = it
+        }
+        renderSidebarApps()
+    }
+    private fun renderSidebarApps() {
+        val container = findViewById<LinearLayout?>(R.id.sidebarAppsContainer) ?: return
+        container.removeAllViews()
+        val d = resources.displayMetrics.density
+        val keys = getSidebarKeys()
+        keys.forEachIndexed { idx, k ->
+            val app = findApp(k) ?: return@forEachIndexed
+            val iv = android.widget.ImageView(this).apply {
+                setImageDrawable(app.icon.constantState?.newDrawable()?.mutate() ?: app.icon)
+                layoutParams = LinearLayout.LayoutParams((52*d).toInt(), (52*d).toInt()).apply { bottomMargin = (8*d).toInt(); gravity = android.view.Gravity.CENTER_HORIZONTAL }
+                setPadding((6*d).toInt(), (6*d).toInt(), (6*d).toInt(), (6*d).toInt())
+                setOnClickListener { hideSidebarPanel(); launchApp(app, this, false) }
+                setOnLongClickListener {
+                    val list = getSidebarKeys(); if (idx in list.indices) { list.removeAt(idx); saveSidebarKeys(list); renderSidebarApps() }
+                    true
+                }
+            }
+            container.addView(iv)
+        }
+        val add = TextView(this).apply {
+            text = "+"; textSize = 22f; setTextColor(0xCCFFFFFF.toInt()); gravity = android.view.Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams((52*d).toInt(), (52*d).toInt()).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL }
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 14*d; setColor(0x33FFFFFF) }
+            setOnClickListener { pickAppForSidebar() }
+        }
+        container.addView(add)
+    }
+    private fun pickAppForSidebar() {
+        val names = allApps.map { it.label }.toTypedArray()
+        android.app.AlertDialog.Builder(this).setTitle("Добавить в боковую панель")
+            .setItems(names) { _, which ->
+                val app = allApps.getOrNull(which) ?: return@setItems
+                val keys = getSidebarKeys()
+                if (app.key !in keys && keys.size < 15) { keys.add(app.key); saveSidebarKeys(keys); renderSidebarApps() }
+            }.setNegativeButton("Отмена", null).show()
+    }
+    private fun showSidebarPanel() {
+        val panel = findViewById<View?>(R.id.sidebarPanel) ?: return
+        renderSidebarApps()
+        panel.alpha = 0f; panel.translationX = if (prefs.sidebarSide == "right") 40f else -40f
+        panel.isVisible = true
+        panel.animate().alpha(1f).translationX(0f).setDuration(220).setInterpolator(DecelerateInterpolator(1.6f)).start()
+    }
+    private fun hideSidebarPanel() {
+        val panel = findViewById<View?>(R.id.sidebarPanel) ?: return
+        if (!panel.isVisible) return
+        panel.animate().alpha(0f).translationX(if (prefs.sidebarSide == "right") 40f else -40f).setDuration(180).withEndAction { panel.isVisible = false }.start()
+    }
+
+    private fun getGestureRecentKeys(): MutableList<String?> {
+        val raw = prefs.gestureRecentSlots.split("|")
+        val out = MutableList<String?>(4) { null }
+        for (i in 0 until 4) out[i] = raw.getOrNull(i)?.takeIf { it.isNotBlank() }
+        return out
+    }
+    private fun saveGestureRecentKeys(keys: List<String?>) {
+        prefs.gestureRecentSlots = (0 until 4).joinToString("|") { keys.getOrNull(it) ?: "" }
+    }
+    private fun hideGestureRecentsPanel() {
+        gestureRecentsShown = false
+        gestureRecentsPanel?.let { p ->
+            p.animate().alpha(0f).translationY(dp(20).toFloat()).setDuration(180).withEndAction { try { (p.parent as? ViewGroup)?.removeView(p) } catch (_: Exception) {} }.start()
+        }
+        gestureRecentsPanel = null
+    }
+    private fun showGestureRecentsPanel() {
+        if (gestureRecentsPanel != null) return
+        gestureRecentsShown = true
+        val d = resources.displayMetrics.density
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding((12*d).toInt(), (10*d).toInt(), (12*d).toInt(), (10*d).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 22*d; setColor(0xCC1E1E1E.toInt()); setStroke((1*d).toInt(), 0x55FFFFFF) }
+            elevation = 220f; alpha = 0f; translationY = 20*d
+        }
+        val keys = getGestureRecentKeys()
+        for (i in 0 until 4) {
+            val slot = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams((64*d).toInt(), (64*d).toInt()).apply { marginEnd = if (i<3) (10*d).toInt() else 0 } }
+            val bg = View(this).apply { background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 16*d; setColor(0x33FFFFFF) } }
+            slot.addView(bg, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            val k = keys[i]
+            val app = k?.let { findApp(it) }
+            if (app != null) {
+                val iv = android.widget.ImageView(this).apply { setImageDrawable(app.icon.constantState?.newDrawable()?.mutate() ?: app.icon); scaleType = android.widget.ImageView.ScaleType.CENTER_CROP }
+                val pad = (10*d).toInt()
+                slot.addView(iv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply { setMargins(pad,pad,pad,pad) })
+                slot.setOnClickListener { hideGestureRecentsPanel(); launchApp(app, iv, false) }
+                slot.setOnLongClickListener { pickAppForGestureSlot(i); true }
+            } else {
+                val tv = TextView(this).apply { text = "+"; setTextColor(0xCCFFFFFF.toInt()); textSize = 22f; gravity = android.view.Gravity.CENTER }
+                slot.addView(tv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                slot.setOnClickListener { pickAppForGestureSlot(i) }
+            }
+            panel.addView(slot)
+        }
+        val lp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT)
+        lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+        lp.bottomMargin = (90 * d).toInt() + (prefs.screenInsetBottom * d).toInt() + (prefs.gestureBarOffsetY * d).toInt()
+        panel.translationX = prefs.gestureBarOffsetX * d
+        root.addView(panel, lp)
+        panel.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(DecelerateInterpolator(1.6f)).start()
+        gestureRecentsPanel = panel
+    }
+    private fun pickAppForGestureSlot(slot: Int) {
+        val names = allApps.map { it.label }.toTypedArray()
+        android.app.AlertDialog.Builder(this).setTitle("Приложение для слота ${slot+1}")
+            .setItems(names) { _, which ->
+                val app = allApps.getOrNull(which) ?: return@setItems
+                val keys = getGestureRecentKeys(); keys[slot] = app.key; saveGestureRecentKeys(keys)
+                hideGestureRecentsPanel(); showGestureRecentsPanel()
+            }.setNegativeButton("Очистить") { _, _ ->
+                val keys = getGestureRecentKeys(); keys[slot] = null; saveGestureRecentKeys(keys)
+                hideGestureRecentsPanel(); showGestureRecentsPanel()
+            }.setNeutralButton("Отмена", null).show()
     }
 
     private fun performHomeGesture() {
@@ -3247,14 +3419,90 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupGestures() {
+        fun pokeGestureBar() {
+            val gb = findViewById<View?>(R.id.gestureBar) ?: return
+            gb.animate().cancel(); gb.alpha = 0.95f
+            gestureBarHandler.removeCallbacks(gestureBarFadeRunnable)
+            gestureBarHandler.postDelayed(gestureBarFadeRunnable, 2500)
+        }
+        pokeGestureBar()
+        findViewById<View?>(R.id.sidebarStrip)?.setOnTouchListener { v, ev ->
+            if (!prefs.sidebarEnabled) return@setOnTouchListener false
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { v.tag = ev.rawX; true }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val sx = (v.tag as? Float) ?: ev.rawX
+                    val dx = ev.rawX - sx
+                    val right = prefs.sidebarSide == "right"
+                    if ((!right && dx > 30) || (right && dx < -30)) showSidebarPanel() else hideSidebarPanel()
+                    true
+                }
+                else -> true
+            }
+        }
         findViewById<View?>(R.id.gestureBar)?.setOnTouchListener { v, ev ->
             if (openAnimating || openGestureDragging) return@setOnTouchListener false
+            val d = resources.displayMetrics.density
             when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { v.tag = ev.rawY; true }
+                MotionEvent.ACTION_DOWN -> {
+                    v.tag = floatArrayOf(ev.rawX, ev.rawY, v.translationY)
+                    v.animate().cancel(); v.alpha = 0.95f
+                    gestureBarHandler.removeCallbacks(gestureBarFadeRunnable)
+                    gestureHoldRunnable?.let { gestureBarHandler.removeCallbacks(it) }
+                    gestureRecentsRunnable?.let { gestureBarHandler.removeCallbacks(it) }
+                    gestureBarHolding = true
+                    val hold = Runnable {
+                        if (gestureBarHolding) showGestureRecentsPanel()
+                    }
+                    val longHold = Runnable {
+                        if (gestureBarHolding) {
+                            hideGestureRecentsPanel()
+                            if (!LockAccessibilityService.recents()) {
+                                try { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
+                            }
+                        }
+                    }
+                    gestureHoldRunnable = hold
+                    gestureRecentsRunnable = longHold
+                    gestureBarHandler.postDelayed(hold, 450)
+                    gestureBarHandler.postDelayed(longHold, 1200)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val arr = v.tag as? FloatArray ?: return@setOnTouchListener true
+                    val dx = ev.rawX - arr[0]
+                    val dy = arr[1] - ev.rawY
+                    val tx = dx * 0.25f
+                    v.translationY = arr[2] - dy.coerceAtLeast(0f) * 0.55f
+                    v.translationX = prefs.gestureBarOffsetX * d + tx
+                    val s = 1f + (dy.coerceAtLeast(0f) / (120f * d)).coerceIn(0f, 1f) * 0.12f
+                    v.scaleX = s; v.scaleY = s
+                    if (abs(dx) > 24 * d && dy < 20 * d) {
+                        gestureHoldRunnable?.let { gestureBarHandler.removeCallbacks(it) }
+                        gestureRecentsRunnable?.let { gestureBarHandler.removeCallbacks(it) }
+                    }
+                    if (dy > 40 * d && !gestureRecentsShown) showGestureRecentsPanel()
+                    true
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val startY = (v.tag as? Float) ?: ev.rawY
+                    gestureBarHolding = false
+                    gestureHoldRunnable?.let { gestureBarHandler.removeCallbacks(it) }
+                    gestureRecentsRunnable?.let { gestureBarHandler.removeCallbacks(it) }
+                    val arr = v.tag as? FloatArray
+                    val startY = arr?.getOrNull(1) ?: ev.rawY
                     val dy = startY - ev.rawY
-                    if (dy > 24 * resources.displayMetrics.density) performHomeGesture()
+                    val baseTx = prefs.gestureBarOffsetX * d
+                    if (gestureRecentsShown && dy < 24 * d) {
+                        // held to show recents, keep panel open until user taps outside/slot
+                    } else if (dy > 60 * d) {
+                        hideGestureRecentsPanel()
+                        v.animate().translationY(arr?.getOrNull(2) ?: 0f).translationX(baseTx).scaleX(1f).scaleY(1f).setDuration(180).start()
+                        performHomeGesture()
+                    } else {
+                        if (gestureRecentsShown && dy < 24 * d) { /* keep */ } else hideGestureRecentsPanel()
+                        v.animate().translationY(arr?.getOrNull(2) ?: 0f).translationX(baseTx).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(DecelerateInterpolator(1.8f)).start()
+                    }
+                    pokeGestureBar()
                     true
                 }
                 else -> true
@@ -3309,7 +3557,7 @@ class MainActivity : AppCompatActivity() {
                     val dy = ev.rawY - openDragStartY
                     val dist = kotlin.math.sqrt(dx * dx + dy * dy)
                     val vDist = kotlin.math.sqrt(vx * vx + vy * vy)
-                    val shouldClose = dist > 100f * d || vDist > 1800f || (dist > 55f * d && vDist > 1000f)
+                    val shouldClose = dist > 72f * d || vDist > 1200f || (dist > 36f * d && vDist > 700f)
                     val bounds = lastLaunchBounds
                     if (shouldClose && bounds != null) {
                         // cancel pending open and close this exact window to icon
@@ -3390,9 +3638,14 @@ class MainActivity : AppCompatActivity() {
                             }.start()
                     } else {
                         // return to open state; then complete launch
+                        val portraitNow = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+                        val landTarget = lastLaunchLandscape && portraitNow
+                        val tRot = if (landTarget) 90f else 0f
+                        val tSX = if (landTarget) (root.width.toFloat().coerceAtLeast(1f) / root.height.toFloat().coerceAtLeast(1f)).let { 1f/it } else 1f
+                        val tSY = if (landTarget) (root.width.toFloat().coerceAtLeast(1f) / root.height.toFloat().coerceAtLeast(1f)) else 1f
                         ov.animate().cancel()
                         ov.animate().translationX(prefs.openTranslateX.toFloat()).translationY(prefs.openTranslateY.toFloat())
-                            .scaleX(1f).scaleY(1f).rotation(0f).rotationX(0f).rotationY(0f).alpha(1f)
+                            .scaleX(tSX).scaleY(tSY).rotation(tRot).rotationX(0f).rotationY(0f).alpha(1f)
                             .setDuration(220).setInterpolator(DecelerateInterpolator(1.5f))
                             .withEndAction {
                                 if (openAnimating) { openAnimating = false; ov.isClickable = false; pendingOpenEnd?.invoke(); pendingOpenEnd = null }
@@ -3459,6 +3712,25 @@ class MainActivity : AppCompatActivity() {
         // While opening overlay is being dragged/animated, don't let page swipe or global gestures steal touches.
         if (openGestureDragging || (openAnimating && animationOverlay.isVisible)) {
             return super.dispatchTouchEvent(ev)
+        }
+        if (gestureRecentsShown && ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            val p = gestureRecentsPanel
+            if (p != null) {
+                val loc = IntArray(2); p.getLocationOnScreen(loc)
+                val inside = ev.rawX >= loc[0] && ev.rawX <= loc[0] + p.width && ev.rawY >= loc[1] && ev.rawY <= loc[1] + p.height
+                if (!inside) { hideGestureRecentsPanel() }
+            }
+        }
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            val sp = findViewById<View?>(R.id.sidebarPanel)
+            val ss = findViewById<View?>(R.id.sidebarStrip)
+            if (sp?.isVisible == true) {
+                val loc = IntArray(2); sp.getLocationOnScreen(loc)
+                val inside = ev.rawX >= loc[0] && ev.rawX <= loc[0] + sp.width && ev.rawY >= loc[1] && ev.rawY <= loc[1] + sp.height
+                val stripLoc = IntArray(2); ss?.getLocationOnScreen(stripLoc)
+                val inStrip = ss != null && ev.rawX >= stripLoc[0] && ev.rawX <= stripLoc[0] + ss.width && ev.rawY >= stripLoc[1] && ev.rawY <= stripLoc[1] + ss.height
+                if (!inside && !inStrip) hideSidebarPanel()
+            }
         }
         handlePageDrag(ev)
         if (::globalDetector.isInitialized) globalDetector.onTouchEvent(ev)
@@ -5562,6 +5834,19 @@ class MainActivity : AppCompatActivity() {
         renderDock()
     }
 
+    private fun isAppLandscape(packageName: String, activityName: String): Boolean {
+        return try {
+            val ai = packageManager.getActivityInfo(ComponentName(packageName, activityName), 0)
+            when (ai.screenOrientation) {
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE -> true
+                else -> false
+            }
+        } catch (_: Exception) { false }
+    }
+
     private fun launchApp(app: AppEntry, iconView: View, fromDrawer: Boolean) {
         loadAppAnimIfAny(app.key)
         val intent = Intent(Intent.ACTION_MAIN)
@@ -5575,6 +5860,7 @@ class MainActivity : AppCompatActivity() {
             lastLaunchKey = app.key
             lastLaunchBounds = intArrayOf(loc[0], loc[1], iconView.width, iconView.height)
             lastLaunchColor = extractColor(app.icon)
+            lastLaunchLandscape = isAppLandscape(app.packageName, app.activityName)
 
             if (!prefs.flagshipAnimations) {
                 playSimpleOpenAnimation {
@@ -5630,7 +5916,7 @@ class MainActivity : AppCompatActivity() {
         overlay.translationX = 0f; overlay.translationY = 0f
         overlay.rotationX = 0f; overlay.rotationY = 0f
         overlay.animate().alpha(1f).scaleX(1f).scaleY(1f)
-            .setDuration(280).setInterpolator(DecelerateInterpolator(1.5f))
+            .setDuration(prefs.openDuration.toLong().coerceAtLeast(360L)).setInterpolator(DecelerateInterpolator(1.5f))
             .withEndAction { openAnimating = false; overlay.isClickable = false; pendingOpenEnd?.invoke(); pendingOpenEnd = null }.start()
     }
 
@@ -5676,8 +5962,13 @@ class MainActivity : AppCompatActivity() {
         overlay.scaleY = sY
         overlay.translationX = tX
         overlay.translationY = tY
+        val portrait = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        val landscapeTarget = lastLaunchLandscape && portrait
+        val targetRot = if (landscapeTarget) 90f else 0f
+        val targetSX = if (landscapeTarget) (screenH / screenW) else 1f
+        val targetSY = if (landscapeTarget) (screenW / screenH) else 1f
         val newOpen = prefs.newCloseAnim
-        if ((prefs.tiltAnimation || newOpen) && !prefs.powerSaving) {
+        if ((prefs.tiltAnimation || newOpen) && !prefs.powerSaving && !landscapeTarget) {
             val ti = prefs.tiltIntensity.coerceIn(0, 100) / 50f * (if (newOpen) 1.3f else 1f)
             overlay.cameraDistance = resources.displayMetrics.density * 7000f
             overlay.pivotX = screenW / 2f
@@ -5693,21 +5984,21 @@ class MainActivity : AppCompatActivity() {
             overlay.pivotX = overlay.width / 2f
             overlay.pivotY = overlay.height / 2f
             overlay.animate()
-                .scaleX(1f).scaleY(1f)
+                .scaleX(targetSX).scaleY(targetSY)
                 .translationX(prefs.openTranslateX)
                 .translationY(prefs.openTranslateY)
-                .rotationX(0f).rotationY(0f)
-                .setDuration(prefs.openDuration.toLong().coerceAtLeast(280L))
+                .rotation(targetRot).rotationX(0f).rotationY(0f)
+                .setDuration(prefs.openDuration.toLong().coerceAtLeast(380L))
                 .setInterpolator(android.view.animation.OvershootInterpolator(0.7f))
                 .withEndAction { if (openAnimating) { openAnimating = false; overlay.isClickable = false; pendingOpenEnd?.invoke(); pendingOpenEnd = null } }
                 .start()
         } else {
             overlay.animate()
-                .scaleX(1f).scaleY(1f)
+                .scaleX(targetSX).scaleY(targetSY)
                 .translationX(prefs.openTranslateX)
                 .translationY(prefs.openTranslateY)
-                .rotationX(0f).rotationY(0f)
-                .setDuration(prefs.openDuration.toLong())
+                .rotation(targetRot).rotationX(0f).rotationY(0f)
+                .setDuration(prefs.openDuration.toLong().coerceAtLeast(380L))
                 .setInterpolator(DecelerateInterpolator(1.4f))
                 .withEndAction { if (openAnimating) { openAnimating = false; overlay.isClickable = false; pendingOpenEnd?.invoke(); pendingOpenEnd = null } }
                 .start()
