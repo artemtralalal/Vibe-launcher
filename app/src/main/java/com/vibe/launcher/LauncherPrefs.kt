@@ -509,6 +509,18 @@ class LauncherPrefs(context: Context) {
     var gestureNav: Boolean
         get() = prefs.getBoolean("gesture_nav", false)
         set(v) = prefs.edit().putBoolean("gesture_nav", v).apply()
+    var gestureBarOverlay: Boolean
+        get() = prefs.getBoolean("gesture_bar_overlay", false)
+        set(v) = prefs.edit().putBoolean("gesture_bar_overlay", v).apply()
+    var gestureBarColor: Int
+        get() = prefs.getInt("gesture_bar_color", 0xE6FFFFFF.toInt())
+        set(v) = prefs.edit().putInt("gesture_bar_color", v).apply()
+    var gestureBarHeightDp: Int
+        get() = prefs.getInt("gesture_bar_height_dp", 5)
+        set(v) = prefs.edit().putInt("gesture_bar_height_dp", v.coerceIn(2, 16)).apply()
+    var gestureBarWidthDp: Int
+        get() = prefs.getInt("gesture_bar_width_dp", 108)
+        set(v) = prefs.edit().putInt("gesture_bar_width_dp", v.coerceIn(60, 220)).apply()
 
     fun getCloseAnim(key: String): String = prefs.getString("close_anim_$key", "") ?: ""
     fun setCloseAnim(key: String, value: String) { prefs.edit().putString("close_anim_$key", value).apply() }
