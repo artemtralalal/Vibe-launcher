@@ -500,6 +500,15 @@ class LauncherPrefs(context: Context) {
     var hyperosTheme: Boolean
         get() = prefs.getBoolean("hyperos_theme", false)
         set(v) = prefs.edit().putBoolean("hyperos_theme", v).apply()
+    var devNewMenu: Boolean
+        get() = prefs.getBoolean("dev_new_menu", false)
+        set(v) = prefs.edit().putBoolean("dev_new_menu", v).apply()
+    var recentsStyle: String
+        get() = prefs.getString("recents_style", "vertical") ?: "vertical" // vertical|horizontal|stack
+        set(v) = prefs.edit().putString("recents_style", v).apply()
+    var gestureNav: Boolean
+        get() = prefs.getBoolean("gesture_nav", false)
+        set(v) = prefs.edit().putBoolean("gesture_nav", v).apply()
 
     fun getCloseAnim(key: String): String = prefs.getString("close_anim_$key", "") ?: ""
     fun setCloseAnim(key: String, value: String) { prefs.edit().putString("close_anim_$key", value).apply() }
