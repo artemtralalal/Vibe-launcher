@@ -542,6 +542,18 @@
                         <Button android:id="@+id/gestureOverlayPermBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Разрешение: поверх других окон (для жестов)"/>
                         <Button android:id="@+id/gestureBatteryBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Фон без ограничений (для жестов)"/>
                         <Button android:id="@+id/gestureAccessibilityBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Спецвозможности (для жестов поверх приложений)"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Полоска жестов" android:textColor="@color/white" android:textStyle="bold" android:layout_marginTop="8dp"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/gestureBarOverlaySwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Показывать полоску поверх других приложений" android:textColor="@color/white"/>
+                        <TextView android:id="@+id/gestureBarHeightLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Высота полоски: 5dp" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
+                        <SeekBar android:id="@+id/gestureBarHeightSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="14"/>
+                        <TextView android:id="@+id/gestureBarWidthLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ширина полоски: 108dp" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
+                        <SeekBar android:id="@+id/gestureBarWidthSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="160"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Цвет полоски" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                            <Button android:id="@+id/gestureBarColorWhiteBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Белая"/>
+                            <Button android:id="@+id/gestureBarColorBlackBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Чёрная"/>
+                            <Button android:id="@+id/gestureBarColorAutoBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Акцент"/>
+                        </LinearLayout>
                         <LinearLayout android:id="@+id/animStudioBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:background="@drawable/bg_anim_grid" android:padding="10dp">
                             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Прилёт и улёт иконок" android:textColor="@color/white" android:textStyle="bold" android:textSize="22sp"/>
                             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Редактор перспективы, точек нажатия, углов и траектории" android:textColor="#CCFFFFFF" android:textSize="12sp" android:layout_marginBottom="8dp"/>
