@@ -1428,7 +1428,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<SeekBar?>(R.id.shatterStrengthSeek)?.let { bindSeek(it, prefs.shatterStrength, 0, 200) { v -> prefs.shatterStrength = v; findViewById<TextView?>(R.id.shatterStrengthLabel)?.text = "Сила отскока/распада иконок: ${v}%" } }
         findViewById<TextView?>(R.id.shatterStrengthLabel)?.text = "Сила отскока/распада иконок: ${prefs.shatterStrength}%"
         findViewById<SwitchMaterial?>(R.id.hyperosThemeSwitch)?.apply { isChecked = prefs.hyperosTheme; setOnCheckedChangeListener { _, c -> prefs.hyperosTheme = c } }
-        findViewById<SwitchMaterial?>(R.id.devNewMenuSwitch)?.apply { isChecked = prefs.devNewMenu; setOnCheckedChangeListener { _, c -> prefs.devNewMenu = c } }
         findViewById<SwitchMaterial?>(R.id.gestureNavSwitch)?.apply { isChecked = prefs.gestureNav; setOnCheckedChangeListener { _, c -> prefs.gestureNav = c; applyScreenInsets() } }
         findViewById<Button?>(R.id.gestureOverlayPermBtn)?.setOnClickListener {
             try { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) {}
