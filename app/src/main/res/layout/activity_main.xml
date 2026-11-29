@@ -413,6 +413,10 @@
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Рабочий стол и обои" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
             </LinearLayout>
+            <LinearLayout android:id="@+id/catRowLock" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Экран блокировки / AOD" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
+            </LinearLayout>
             <LinearLayout android:id="@+id/catRowIsland" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp" android:visibility="gone">
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Dynamic Island" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
@@ -515,6 +519,8 @@
 
                     <LinearLayout android:id="@+id/catAnimations" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
                         <Button android:id="@+id/newAnimStudioBtn" android:layout_width="match_parent" android:layout_height="52dp" android:text="Новые анимации" android:textAllCaps="false" android:textStyle="bold" android:textColor="#FF111827" android:background="@drawable/bg_new_anim_btn" android:layout_marginBottom="8dp" android:visibility="gone"/>
+                        <TextView android:id="@+id/settingsGearSpinLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Интенсивность анимаций иконок: 100%" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
+                        <SeekBar android:id="@+id/settingsGearSpinSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="300"/>
                         <LinearLayout android:id="@+id/animStudioBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:background="@drawable/bg_anim_grid" android:padding="10dp">
                             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Прилёт и улёт иконок" android:textColor="@color/white" android:textStyle="bold" android:textSize="22sp"/>
                             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Редактор перспективы, точек нажатия, углов и траектории" android:textColor="#CCFFFFFF" android:textSize="12sp" android:layout_marginBottom="8dp"/>
@@ -777,6 +783,17 @@
                         <Button android:id="@+id/islandTestMusicBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Тест: музыка"/>
                         <Button android:id="@+id/islandTestFlashBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Тест: фонарик"/>
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MVP: остров в лаунчере с анимациями/градиентами/тестами. Полная системная интеграция звонков/музыки/записи требует доп. разрешений и сервисов." android:textColor="#99FFFFFF" android:textSize="12sp"/>
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/catLock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/lockScreenEnabledSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Включить экран блокировки (оверлей)" android:textColor="@color/white"/>
+                        <Button android:id="@+id/lockOverlayPermBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Разрешение: поверх других окон"/>
+                        <Button android:id="@+id/lockBatteryBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Фон без ограничений (Xiaomi/Android)"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/lockAodEnabledSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Always On Display" android:textColor="@color/white"/>
+                        <Button android:id="@+id/lockAodSettingsBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Настроить AOD / часы"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/lockSwipeUnlockSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Свайп вверх для разблокировки" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/lockShortcutsSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ярлыки фонарик/камера" android:textColor="@color/white"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="AOD/экран блокировки: двойной тап по экрану для пробуждения, часы по центру, свайп вверх для разблокировки. На Xiaomi разрешите фон без ограничений и показ поверх других окон." android:textColor="#99FFFFFF" android:textSize="12sp"/>
                     </LinearLayout>
 
                     <LinearLayout android:id="@+id/catAbout" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
