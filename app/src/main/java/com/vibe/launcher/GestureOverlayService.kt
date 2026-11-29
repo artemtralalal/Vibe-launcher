@@ -74,7 +74,8 @@ class GestureOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         )
         lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        lp.y = (8 * d).toInt()
+        lp.y = ((8 + prefs.gestureBarOffsetY) * d).toInt().coerceAtLeast(0)
+        lp.x = (prefs.gestureBarOffsetX * d).toInt()
         try {
             wm?.addView(bar, lp)
             barView = bar
