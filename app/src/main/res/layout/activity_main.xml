@@ -329,6 +329,13 @@
     <View android:id="@+id/insetBarTop" android:layout_width="match_parent" android:layout_height="0dp" android:layout_gravity="top" android:background="#FF000000" android:visibility="gone"/>
     <View android:id="@+id/insetBarBottom" android:layout_width="match_parent" android:layout_height="0dp" android:layout_gravity="bottom" android:background="#FF000000" android:visibility="gone"/>
     <View android:id="@+id/gestureBar" android:layout_width="140dp" android:layout_height="28dp" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="8dp" android:background="@android:color/transparent" android:alpha="0.95" android:visibility="gone"/>
+
+    <View android:id="@+id/sidebarStrip" android:layout_width="6dp" android:layout_height="180dp" android:layout_gravity="center_vertical|start" android:background="#55FFFFFF" android:visibility="gone"/>
+    <LinearLayout android:id="@+id/sidebarPanel" android:layout_width="84dp" android:layout_height="360dp" android:layout_gravity="center_vertical|start" android:layout_marginStart="10dp" android:orientation="vertical" android:padding="8dp" android:background="@drawable/bg_settings_panel" android:visibility="gone" android:elevation="180dp">
+        <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+            <LinearLayout android:id="@+id/sidebarAppsContainer" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+        </ScrollView>
+    </LinearLayout>
     <View android:id="@+id/insetBarLeft" android:layout_width="0dp" android:layout_height="match_parent" android:layout_gravity="start" android:background="#FF000000" android:visibility="gone"/>
     <View android:id="@+id/insetBarRight" android:layout_width="0dp" android:layout_height="match_parent" android:layout_gravity="end" android:background="#FF000000" android:visibility="gone"/>
 
@@ -548,12 +555,19 @@
                         <SeekBar android:id="@+id/gestureBarHeightSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="14"/>
                         <TextView android:id="@+id/gestureBarWidthLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ширина полоски: 108dp" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
                         <SeekBar android:id="@+id/gestureBarWidthSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="160"/>
+                        <TextView android:id="@+id/gestureBarOffsetXLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Смещение X: 0dp" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
+                        <SeekBar android:id="@+id/gestureBarOffsetXSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="400"/>
+                        <TextView android:id="@+id/gestureBarOffsetYLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Смещение Y: 0dp" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
+                        <SeekBar android:id="@+id/gestureBarOffsetYSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="240"/>
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Цвет полоски" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
                         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
                             <Button android:id="@+id/gestureBarColorWhiteBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Белая"/>
                             <Button android:id="@+id/gestureBarColorBlackBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Чёрная"/>
                             <Button android:id="@+id/gestureBarColorAutoBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Акцент"/>
                         </LinearLayout>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Боковая панель (HyperOS)" android:textColor="@color/white" android:textStyle="bold" android:layout_marginTop="8dp"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sidebarEnabledSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Включить боковую панель" android:textColor="@color/white"/>
+                        <Button android:id="@+id/sidebarSideBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Сторона: слева"/>
                         <LinearLayout android:id="@+id/animStudioBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:background="@drawable/bg_anim_grid" android:padding="10dp">
                             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Прилёт и улёт иконок" android:textColor="@color/white" android:textStyle="bold" android:textSize="22sp"/>
                             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Редактор перспективы, точек нажатия, углов и траектории" android:textColor="#CCFFFFFF" android:textSize="12sp" android:layout_marginBottom="8dp"/>
