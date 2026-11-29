@@ -233,6 +233,8 @@ class MainActivity : AppCompatActivity() {
     private var cameraGeniePending = false
     private var closeAnimator: android.animation.ValueAnimator? = null
     private val activeCloseAnims = mutableListOf<View>()
+    private var openGestureDragging = false
+    private var pendingOpenEnd: (() -> Unit)? = null
     private var closeTargetView: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -3161,9 +3163,10 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.71-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.72-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Жест от полоски: вместо карточки используется скриншот-окно, оно следует за пальцем и при отпускании возвращается в приложение/уменьшается вниз, а не улетает в сторону.
+                • Свайп закрывает именно окно открытия приложения (animationOverlay) даже во время анимации, с физикой и возвратом в иконку/приложение.
+                • Полоска жестов стала тоньше и белой.
                 • Меню рабочего стола: старое круговое с подписями.
             """.trimIndent()
         } catch (_: Exception) { }
@@ -3182,85 +3185,107 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupGestures() {
-        var gestureView: ImageView? = null
-        var gestureVT: android.view.VelocityTracker? = null
-        var gStartX = 0f; var gStartY = 0f
         findViewById<View?>(R.id.gestureBar)?.setOnTouchListener { v, ev ->
-            val d = resources.displayMetrics.density
             when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    gStartX = ev.rawX; gStartY = ev.rawY
-                    gestureVT?.recycle(); gestureVT = android.view.VelocityTracker.obtain()
-                    gestureVT?.addMovement(ev)
-                    val bmp = try { root.drawToBitmap() } catch (_: Exception) { null }
-                    val gv = ImageView(this).apply {
-                        if (bmp != null) setImageBitmap(bmp) else setBackgroundColor(0xFF2C2C2E.toInt())
-                        scaleType = ImageView.ScaleType.CENTER_CROP
-                        elevation = 120f
-                        clipToOutline = true
-                        outlineProvider = object : ViewOutlineProvider() {
-                            override fun getOutline(view: View, outline: Outline) {
-                                outline.setRoundRect(0, 0, view.width, view.height, 28f * d)
-                            }
-                        }
-                    }
-                    val lp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-                    root.addView(gv, lp)
-                    gv.pivotX = root.width / 2f
-                    gv.pivotY = root.height.toFloat()
-                    gv.scaleX = 1f; gv.scaleY = 1f; gv.translationX = 0f; gv.translationY = 0f
-                    gestureView = gv
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    gestureVT?.addMovement(ev)
-                    val gv = gestureView ?: return@setOnTouchListener true
-                    val dx = ev.rawX - gStartX
-                    val dyUp = (gStartY - ev.rawY).coerceAtLeast(0f)
-                    val progress = (dyUp / (root.height * 0.55f)).coerceIn(0f, 1f)
-                    val scale = 1f - progress * 0.72f
-                    gv.scaleX = scale; gv.scaleY = scale
-                    gv.translationX = dx * 0.55f
-                    gv.translationY = -dyUp * 0.35f
-                    gv.rotation = (dx / root.width.coerceAtLeast(1)) * 10f
-                    true
-                }
+                MotionEvent.ACTION_DOWN -> { v.tag = ev.rawY; true }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    gestureVT?.addMovement(ev)
-                    gestureVT?.computeCurrentVelocity(1000)
-                    val vx = gestureVT?.xVelocity ?: 0f
-                    val vy = gestureVT?.yVelocity ?: 0f
-                    gestureVT?.recycle(); gestureVT = null
-                    val gv = gestureView; gestureView = null
-                    if (gv != null) {
-                        val dyUp = (gStartY - ev.rawY).coerceAtLeast(0f)
-                        val threshold = 90f * d
-                        val shouldClose = dyUp > threshold || vy < -1200f
-                        if (shouldClose) {
-                            // animate window back into app/icon area (bottom center) instead of flying away
-                            val targetScale = 0.12f
-                            val targetX = (ev.rawX - root.width / 2f) * 0.25f
-                            val targetY = root.height * 0.35f
-                            gv.animate().translationX(targetX).translationY(targetY)
-                                .scaleX(targetScale).scaleY(targetScale).alpha(0f)
-                                .rotation(gv.rotation * 0.3f)
-                                .setDuration(320).setInterpolator(DecelerateInterpolator(1.7f))
-                                .withEndAction {
-                                    try { root.removeView(gv) } catch (_: Exception) {}
-                                    performHomeGesture()
-                                }.start()
-                        } else {
-                            // return to full app window
-                            gv.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).rotation(0f).alpha(1f)
-                                .setDuration(260).setInterpolator(DecelerateInterpolator(1.9f))
-                                .withEndAction { try { root.removeView(gv) } catch (_: Exception) {} }.start()
-                        }
-                    }
+                    val startY = (v.tag as? Float) ?: ev.rawY
+                    val dy = startY - ev.rawY
+                    if (dy > 24 * resources.displayMetrics.density) performHomeGesture()
                     true
                 }
                 else -> true
             }
         }
+
+        var openDragStartX = 0f; var openDragStartY = 0f
+        var openDragStartTX = 0f; var openDragStartTY = 0f
+        var openDragStartSX = 1f; var openDragStartSY = 1f
+        var openDragVT: android.view.VelocityTracker? = null
+        animationOverlay.setOnTouchListener { ov, ev ->
+            if (!openAnimating) return@setOnTouchListener false
+            val d = resources.displayMetrics.density
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    openGestureDragging = true
+                    ov.animate().cancel()
+                    ov.rotationX = 0f; ov.rotationY = 0f
+                    openDragVT?.recycle(); openDragVT = android.view.VelocityTracker.obtain()
+                    openDragVT?.addMovement(ev)
+                    openDragStartX = ev.rawX; openDragStartY = ev.rawY
+                    openDragStartTX = ov.translationX; openDragStartTY = ov.translationY
+                    openDragStartSX = ov.scaleX; openDragStartSY = ov.scaleY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!openGestureDragging) return@setOnTouchListener false
+                    openDragVT?.addMovement(ev)
+                    val dx = ev.rawX - openDragStartX
+                    val dy = ev.rawY - openDragStartY
+                    // dynamic drag: follow finger with resistance, scale down as pulled
+                    val pull = dy.coerceAtLeast(-80f * d)
+                    val progress = (pull / (root.height * 0.55f)).coerceIn(-0.08f, 1f)
+                    val scale = (openDragStartSX - progress * 0.78f).coerceIn(0.14f, 1.08f)
+                    ov.translationX = openDragStartTX + dx * (0.72f - progress * 0.15f)
+                    ov.translationY = openDragStartTY + pull * (0.58f - progress * 0.1f)
+                    ov.scaleX = scale; ov.scaleY = scale
+                    ov.rotation = (dx / root.width.coerceAtLeast(1)) * 10f
+                    ov.pivotX = ov.width / 2f; ov.pivotY = ov.height / 2f
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (!openGestureDragging) return@setOnTouchListener false
+                    openGestureDragging = false
+                    openDragVT?.addMovement(ev)
+                    openDragVT?.computeCurrentVelocity(1000)
+                    val vx = openDragVT?.xVelocity ?: 0f
+                    val vy = openDragVT?.yVelocity ?: 0f
+                    openDragVT?.recycle(); openDragVT = null
+                    val dy = ev.rawY - openDragStartY
+                    val shouldClose = dy > 110f * d || vy > 1400f || (dy > 60f * d && vy > 700f)
+                    val bounds = lastLaunchBounds
+                    if (shouldClose && bounds != null) {
+                        // cancel pending open and close this exact window to icon
+                        pendingOpenEnd = null
+                        openAnimating = false
+                        val screenW = root.width.toFloat().coerceAtLeast(1f)
+                        val screenH = root.height.toFloat().coerceAtLeast(1f)
+                        val endW = bounds[2].toFloat().coerceAtLeast(1f)
+                        val endH = bounds[3].toFloat().coerceAtLeast(1f)
+                        val endCx = bounds[0] + endW / 2f
+                        val endCy = bounds[1] + endH / 2f
+                        val tx = endCx - screenW / 2f + vx * 0.04f
+                        val ty = endCy - screenH / 2f + vy.coerceAtMost(1200f) * 0.03f
+                        val sx = (endW / screenW).coerceAtLeast(0.08f)
+                        val sy = (endH / screenH).coerceAtLeast(0.08f)
+                        val dur = (220f + (1f - ((dy / (screenH * 0.5f)).coerceIn(0f, 1f))) * 180f).toLong().coerceIn(180L, 420L)
+                        ov.animate().cancel()
+                        ov.animate().translationX(tx).translationY(ty).scaleX(sx).scaleY(sy).rotation(0f).alpha(0.15f)
+                            .setDuration(dur).setInterpolator(DecelerateInterpolator(1.7f))
+                            .withEndAction {
+                                ov.isVisible = false; ov.alpha = 1f; ov.translationX = 0f; ov.translationY = 0f
+                                ov.scaleX = 1f; ov.scaleY = 1f; ov.rotation = 0f; ov.rotationX = 0f; ov.rotationY = 0f
+                                ov.isClickable = false
+                                ov.clipToOutline = false; ov.outlineProvider = ViewOutlineProvider.BACKGROUND
+                                clearBlur(); scaleHomeForOpen(false); animateDock(true)
+                                lastLaunchKey?.let { k -> playIconCloseTemplate(k); findIconViewForKey(k)?.alpha = 1f }
+                            }.start()
+                    } else {
+                        // return to open state; then complete launch
+                        ov.animate().cancel()
+                        ov.animate().translationX(prefs.openTranslateX.toFloat()).translationY(prefs.openTranslateY.toFloat())
+                            .scaleX(1f).scaleY(1f).rotation(0f).rotationX(0f).rotationY(0f).alpha(1f)
+                            .setDuration(240).setInterpolator(DecelerateInterpolator(1.5f))
+                            .withEndAction {
+                                if (openAnimating) { openAnimating = false; pendingOpenEnd?.invoke(); pendingOpenEnd = null }
+                            }.start()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+
         globalDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 if (settingsOverlay.isVisible || appDrawer.isVisible) return false
@@ -5461,6 +5486,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun playSimpleOpenAnimation(onEnd: () -> Unit) {
         openAnimating = true
+        pendingOpenEnd = onEnd
         animateDock(false)
         expandOverlayToFullscreen()
         val overlay = animationOverlay
@@ -5473,17 +5499,19 @@ class MainActivity : AppCompatActivity() {
         }
         overlay.invalidateOutline()
         overlay.isVisible = true
+        overlay.isClickable = true
         overlay.alpha = 0f
         overlay.scaleX = 0.2f; overlay.scaleY = 0.2f
         overlay.translationX = 0f; overlay.translationY = 0f
         overlay.rotationX = 0f; overlay.rotationY = 0f
         overlay.animate().alpha(1f).scaleX(1f).scaleY(1f)
             .setDuration(280).setInterpolator(DecelerateInterpolator(1.5f))
-            .withEndAction { openAnimating = false; onEnd() }.start()
+            .withEndAction { openAnimating = false; overlay.isClickable = false; pendingOpenEnd?.invoke(); pendingOpenEnd = null }.start()
     }
 
     private fun playOpenAnimation(fromDrawer: Boolean, bounds: IntArray, color: Int, onEnd: () -> Unit) {
         openAnimating = true
+        pendingOpenEnd = onEnd
         // Don't cancel parallel close animations - let them finish.
         if (prefs.flagshipAnimations) applyBlur(true) else clearBlur()
         scaleHomeForOpen(true)
@@ -5502,6 +5530,7 @@ class MainActivity : AppCompatActivity() {
         overlay.alpha = 1f
         overlay.elevation = 100f
         overlay.bringToFront()
+        overlay.isClickable = true
 
         val screenW = root.width.toFloat().coerceAtLeast(1f)
         val screenH = root.height.toFloat().coerceAtLeast(1f)
@@ -5545,7 +5574,7 @@ class MainActivity : AppCompatActivity() {
                 .rotationX(0f).rotationY(0f)
                 .setDuration(prefs.openDuration.toLong().coerceAtLeast(280L))
                 .setInterpolator(android.view.animation.OvershootInterpolator(0.7f))
-                .withEndAction { if (openAnimating) { openAnimating = false; onEnd() } }
+                .withEndAction { if (openAnimating) { openAnimating = false; overlay.isClickable = false; pendingOpenEnd?.invoke(); pendingOpenEnd = null } }
                 .start()
         } else {
             overlay.animate()
@@ -5555,7 +5584,7 @@ class MainActivity : AppCompatActivity() {
                 .rotationX(0f).rotationY(0f)
                 .setDuration(prefs.openDuration.toLong())
                 .setInterpolator(DecelerateInterpolator(1.4f))
-                .withEndAction { if (openAnimating) { openAnimating = false; onEnd() } }
+                .withEndAction { if (openAnimating) { openAnimating = false; overlay.isClickable = false; pendingOpenEnd?.invoke(); pendingOpenEnd = null } }
                 .start()
         }
     }
