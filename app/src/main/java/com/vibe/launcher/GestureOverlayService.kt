@@ -36,18 +36,21 @@ class GestureOverlayService : Service() {
     private fun showBar() {
         try { barView?.let { wm?.removeView(it) } } catch (_: Exception) {}
         val d = resources.displayMetrics.density
+        val visualH = (prefs.gestureBarHeightDp * d).toInt().coerceAtLeast((2 * d).toInt())
+        val touchH = kotlin.math.max(visualH, (28 * d).toInt())
+        val insetV = ((touchH - visualH) / 2f).toInt().coerceAtLeast(0)
         val w = (prefs.gestureBarWidthDp * d).toInt()
-        val h = (prefs.gestureBarHeightDp * d).toInt()
+        val pill = GradientDrawable().apply {
+            cornerRadius = visualH / 2f
+            setColor(prefs.gestureBarColor)
+        }
         val bar = View(this).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = h / 2f
-                setColor(prefs.gestureBarColor)
-            }
+            background = android.graphics.drawable.InsetDrawable(pill, 0, insetV, 0, insetV)
             alpha = 0.95f
         }
         var startY = 0f
         var startX = 0f
-        bar.setOnTouchListener { v, ev ->
+        bar.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { startY = ev.rawY; startX = ev.rawX; true }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -66,7 +69,7 @@ class GestureOverlayService : Service() {
         }
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
         val lp = WindowManager.LayoutParams(
-            w, h, type,
+            w, touchH, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         )
@@ -76,6 +79,11 @@ class GestureOverlayService : Service() {
             wm?.addView(bar, lp)
             barView = bar
         } catch (_: Exception) {}
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (Settings.canDrawOverlays(this)) showBar()
     }
 
     override fun onDestroy() {
