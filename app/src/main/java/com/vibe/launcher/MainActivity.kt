@@ -2629,17 +2629,6 @@ class MainActivity : AppCompatActivity() {
         iconPackLabel.text = if (pkg.isBlank()) "Пакет иконок: системный" else "Пакет иконок: $pkg"
     }
 
-    private fun showPerAppAnimEditor(app: AppEntry) {
-        val options = arrayOf("По умолчанию", "Масштаб", "Слайд вверх", "Плавное появление", "Без анимации")
-        val vals = arrayOf("", "scale", "slide_up", "fade", "none")
-        val cur = prefs.getOpenAnim(app.key)
-        var sel = vals.indexOf(cur).coerceAtLeast(0)
-        AlertDialog.Builder(this).setTitle("Анимация открытия: ${app.label}")
-            .setSingleChoiceItems(options, sel) { _, which -> sel = which }
-            .setPositiveButton("OK") { _, _ -> prefs.setOpenAnim(app.key, vals[sel]); android.widget.Toast.makeText(this, "Сохранено", android.widget.Toast.LENGTH_SHORT).show() }
-            .setNegativeButton("Отмена", null).show()
-    }
-
     private fun showCloseAnimPicker(app: AppEntry) {
         val options = arrayOf("По умолчанию", "Шестерёнка", "Солнце (погода)", "Наклон (телефон)", "Pop (камера)", "Подпрыгивание", "Нет")
         val vals = arrayOf("", "gear_spin", "weather_sun", "phone_tilt", "camera_pop", "bounce", "none")
