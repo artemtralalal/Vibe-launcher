@@ -1425,6 +1425,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<SeekBar?>(R.id.iosOldSpeedSeek)?.let { bindSeek(it, prefs.iosOldSpeed, 40, 220) { v -> prefs.iosOldSpeed = v; updateUnlockLabel() } }
         findViewById<SeekBar?>(R.id.settingsGearSpinSeek)?.let { bindSeek(it, prefs.settingsGearSpin, 0, 300) { v -> prefs.settingsGearSpin = v; findViewById<TextView?>(R.id.settingsGearSpinLabel)?.text = "Интенсивность анимаций иконок: ${v}%" } }
         findViewById<TextView?>(R.id.settingsGearSpinLabel)?.text = "Интенсивность анимаций иконок: ${prefs.settingsGearSpin}%"
+        findViewById<SeekBar?>(R.id.shatterStrengthSeek)?.let { bindSeek(it, prefs.shatterStrength, 0, 200) { v -> prefs.shatterStrength = v; findViewById<TextView?>(R.id.shatterStrengthLabel)?.text = "Сила отскока/распада иконок: ${v}%" } }
+        findViewById<TextView?>(R.id.shatterStrengthLabel)?.text = "Сила отскока/распада иконок: ${prefs.shatterStrength}%"
+        findViewById<SwitchMaterial?>(R.id.hyperosThemeSwitch)?.apply { isChecked = prefs.hyperosTheme; setOnCheckedChangeListener { _, c -> prefs.hyperosTheme = c } }
         updateDrawerStyleLabel()
         findViewById<Button>(R.id.drawerStyleBtn).setOnClickListener { showDrawerStylePicker() }
         updateDrawerLayoutLabel()
@@ -1658,6 +1661,16 @@ class MainActivity : AppCompatActivity() {
             bar(findViewById(R.id.insetBarBottom), b, true)
             bar(findViewById(R.id.insetBarLeft), l, false)
             bar(findViewById(R.id.insetBarRight), r, false)
+            // Apply same aspect-ratio insets to settings and overlays
+            fun applyInsetMargins(v: View?) {
+                val lp = v?.layoutParams as? FrameLayout.LayoutParams ?: return
+                lp.leftMargin = l; lp.rightMargin = r; lp.topMargin = tBase; lp.bottomMargin = b
+                v.layoutParams = lp
+            }
+            applyInsetMargins(findViewById(R.id.settingsOverlay))
+            applyInsetMargins(findViewById(R.id.appDrawer))
+            applyInsetMargins(findViewById(R.id.iconMenuOverlay))
+            applyInsetMargins(findViewById(R.id.aboutOverlay))
             updateVirtualStatusBar()
             applyOrientationLayout()
         } catch (_: Exception) {}
@@ -2780,7 +2793,8 @@ class MainActivity : AppCompatActivity() {
             "pixel" -> "Pixel"; "poco" -> "POCO/Xiaomi"; "ios" -> "iPhone"
             "ios_old" -> "iPhone (старая iOS)"; "ios26" -> "iPhone (iOS 26)"
             "ripple" -> "Ripple (отпечаток)"; "wave" -> "Волна"; "fire" -> "Огонь"; "ice" -> "Лёд"
-            "samsung" -> "Samsung One UI"; "oneplus" -> "OnePlus"; "nothing" -> "Nothing"; "hyperos" -> "HyperOS"
+            "samsung" -> "Samsung One UI"; "oneplus" -> "OnePlus"; "nothing" -> "Nothing"
+            "hyperos" -> "HyperOS"; "hyperos4" -> "HyperOS 4"
             "miui13" -> "MIUI 13"; "oukitel" -> "Oukitel / Чистый Android"; "none" -> "Нет"; else -> prefs.unlockAnim
         }
         findViewById<TextView>(R.id.unlockAnimLabel).text = "Анимация разблокировки: $label"
@@ -2796,7 +2810,8 @@ class MainActivity : AppCompatActivity() {
             "pixel" to "Pixel", "poco" to "POCO/Xiaomi", "ios" to "iPhone",
             "ios_old" to "iPhone (старая iOS)", "ios26" to "iPhone (iOS 26)",
             "ripple" to "Ripple (отпечаток)", "wave" to "Волна", "fire" to "Огонь", "ice" to "Лёд",
-            "samsung" to "Samsung One UI", "oneplus" to "OnePlus", "nothing" to "Nothing", "hyperos" to "HyperOS",
+            "samsung" to "Samsung One UI", "oneplus" to "OnePlus", "nothing" to "Nothing",
+            "hyperos" to "HyperOS", "hyperos4" to "HyperOS 4 (новая)",
             "miui13" to "MIUI 13", "oukitel" to "Oukitel / Чистый Android", "none" to "Нет"
         )
         AlertDialog.Builder(this).setTitle("Анимация разблокировки")
@@ -3131,13 +3146,13 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка проверена: 1.64-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.65-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Экран блокировки/AOD: категория в настройках, overlay-разрешение, фон без ограничений, двойной тап/свайп вверх для разблокировки, ярлыки фонарик/камера, стиль iPhone.
-                • AOD: центрирование часов, улучшенный drag-to-unlock с подсказкой, стили HyperOS/MIUI/Nothing/iPhone.
-                • Анимации закрытия приложений: шаблоны (шестерёнка/солнце/телефон/камера/подпрыгивание) на иконку, интенсивность в настройках.
-                • Иконка настроек: альтернативный шаблон/сброс через меню иконки.
-                • Мелкие фиксы: случайный тап при свайпе страниц, превью углов, стиль переключателей/ползунков.
+                • Новая анимация разблокировки: HyperOS 4 (отдельный вариант).
+                • Параллельные анимации закрытия: каждый close в своём overlay, не обрывается при быстром открытии другого приложения, плавное замедление в конце.
+                • Соотношение сторон/отступы экрана теперь применяются и к настройкам/оверлеям.
+                • Меню долгого нажатия по рабочему столу: размытие фона, кнопка настроек открывает настройки рабочего стола.
+                • Распад иконок: настраиваемая сила отскока/распада, опция темы HyperOS 4 (пузырьковый распад).
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3780,7 +3795,7 @@ class MainActivity : AppCompatActivity() {
 
             val gridChildCount = gridRecycler.childCount
             val cols = (gridRecycler.layoutManager as? GridLayoutManager)?.spanCount?.coerceAtLeast(1) ?: 4
-            if ((anim == "ios_old" || anim == "ios26") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if ((anim == "ios_old" || anim == "ios26" || anim == "hyperos4") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val blurStart = 18f
                 val be = RenderEffect.createBlurEffect(blurStart, blurStart, Shader.TileMode.CLAMP)
                 homeContent.setRenderEffect(be); wallpaperBlurView?.setRenderEffect(be)
@@ -3851,6 +3866,26 @@ class MainActivity : AppCompatActivity() {
                                 .setStartDelay((row * 55L))
                                 .setDuration(460)
                                 .setInterpolator(DecelerateInterpolator(2.1f)).start()
+                        }
+                    }
+                    "hyperos4" -> {
+                        val row = if (idx < gridChildCount) idx / cols else (gridChildCount / cols) + 2
+                        val col = if (idx < gridChildCount) idx % cols else idx - gridChildCount
+                        val isDock = idx >= gridChildCount
+                        val d = resources.displayMetrics.density
+                        if (isDock) {
+                            v.alpha = 0f; v.scaleX = 0.92f; v.scaleY = 0.92f; v.translationY = 36f * d
+                            v.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                                .setStartDelay(220L + (col * 35L))
+                                .setDuration(420L)
+                                .setInterpolator(DecelerateInterpolator(2.2f)).start()
+                        } else {
+                            val delay = (row * 55L + col * 18L).coerceAtMost(420L)
+                            v.alpha = 0f; v.scaleX = 1.08f; v.scaleY = 1.08f; v.translationY = 56f * d
+                            v.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                                .setStartDelay(delay)
+                                .setDuration(480L)
+                                .setInterpolator(DecelerateInterpolator(2.4f)).start()
                         }
                     }
                     "poco" -> {
@@ -4043,15 +4078,22 @@ class MainActivity : AppCompatActivity() {
             }
             target.alpha = 0f
             val rnd = java.util.Random()
+            val strength = (prefs.shatterStrength.coerceIn(0, 200) / 100f)
+            val bubble = prefs.hyperosTheme
             pieces.forEach { p ->
+                if (bubble) {
+                    p.clipToOutline = true
+                    p.outlineProvider = object : ViewOutlineProvider() { override fun getOutline(view: View, outline: Outline) { outline.setOval(0,0,view.width,view.height) } }
+                }
                 val pcx = p.x + p.width / 2f; val pcy = p.y + p.height / 2f
                 val vx = pcx - cx; val vy = pcy - cy
-                val base = (rnd.nextFloat() * 180f + 80f)
-                val dx = vx * 0.6f + (rnd.nextFloat() - 0.5f) * base
-                val dy = vy * 0.6f + (rnd.nextFloat() - 0.3f) * base
-                val rot = (rnd.nextFloat() - 0.5f) * 360f
+                val base = (rnd.nextFloat() * 180f + 80f) * strength
+                val dx = vx * 0.6f * strength + (rnd.nextFloat() - 0.5f) * base
+                val dy = vy * 0.6f * strength + (rnd.nextFloat() - 0.3f) * base
+                val rot = (rnd.nextFloat() - 0.5f) * (if (bubble) 120f else 360f)
+                val dur = if (bubble) 320L else 380L
                 p.animate().translationXBy(dx).translationYBy(dy).rotationBy(rot)
-                    .alpha(0f).scaleX(0.15f).scaleY(0.15f).setDuration(380)
+                    .alpha(0f).scaleX(if (bubble) 0.3f else 0.15f).scaleY(if (bubble) 0.3f else 0.15f).setDuration(dur)
                     .setInterpolator(DecelerateInterpolator(1.2f)).start()
             }
             // recoil nearby icons
@@ -4067,7 +4109,7 @@ class MainActivity : AppCompatActivity() {
                 val ddx = vcx - tcx; val ddy = vcy - tcy
                 val dist = kotlin.math.sqrt(ddx*ddx + ddy*ddy)
                 if (dist < 280f * resources.displayMetrics.density) {
-                    val push = ((1f - dist / (280f * resources.displayMetrics.density)) * 10f * resources.displayMetrics.density)
+                    val push = ((1f - dist / (280f * resources.displayMetrics.density)) * 10f * resources.displayMetrics.density * strength)
                     val nx = if (kotlin.math.abs(ddx) > kotlin.math.abs(ddy)) (if (ddx > 0) push else -push) else 0f
                     val ny = if (kotlin.math.abs(ddy) >= kotlin.math.abs(ddx)) (if (ddy > 0) push else -push) else 0f
                     v.animate().translationXBy(nx).translationYBy(ny).setDuration(90).withEndAction {
@@ -4087,20 +4129,32 @@ class MainActivity : AppCompatActivity() {
         val overlay = findViewById<View>(R.id.homeCustomizeOverlay)
         overlay.alpha = 0f; overlay.isVisible = true
         overlay.animate().alpha(1f).setDuration(180).start()
+        applyBlur(true)
         quickPanel.isVisible = false; settingsButton.isVisible = false
     }
 
     private fun hideHomeCustomize() {
         val overlay = findViewById<View?>(R.id.homeCustomizeOverlay) ?: return
         overlay.animate().alpha(0f).setDuration(150).withEndAction { overlay.isVisible = false; overlay.alpha = 1f }.start()
+        clearBlur()
     }
 
     private fun setupHomeCustomize() {
         val overlay = findViewById<View?>(R.id.homeCustomizeOverlay) ?: return
         overlay.setOnClickListener { hideHomeCustomize() }
         findViewById<View?>(R.id.homeCustomizeSheet)?.setOnClickListener { }
-        findViewById<View?>(R.id.homeCustomizeSettingsBtn)?.setOnClickListener { hideHomeCustomize(); showSettingsMain(); settingsOverlay.isVisible = true }
-        findViewById<View?>(R.id.homeCustomizeAddWidgetBtn)?.setOnClickListener { hideHomeCustomize(); requestAddWidget() }
+        findViewById<View?>(R.id.homeCustomizeRightBubbles)?.setOnClickListener { }
+        val openDesktopSettings = { hideHomeCustomize(); settingsOverlay.isVisible = true; showSettingsCategory("home") }
+        val openWall = { hideHomeCustomize(); openWallpaperPicker() }
+        val openWidgets = { hideHomeCustomize(); requestAddWidget() }
+        findViewById<View?>(R.id.homeCustomizeSettingsBtn)?.setOnClickListener { openDesktopSettings() }
+        findViewById<View?>(R.id.homeCustomizeAddWidgetBtn)?.setOnClickListener { openWidgets() }
+        findViewById<View?>(R.id.homeCustomizeWallpaperBtn)?.setOnClickListener { openWall() }
+        findViewById<View?>(R.id.homeCustomizeOldMenuBtn)?.setOnClickListener { hideHomeCustomize(); quickPanel.isVisible = true; settingsButton.isVisible = true }
+        findViewById<View?>(R.id.hcCircleWallpaper)?.setOnClickListener { openWall() }
+        findViewById<View?>(R.id.hcCircleWidgets)?.setOnClickListener { openWidgets() }
+        findViewById<View?>(R.id.hcCircleSettings)?.setOnClickListener { openDesktopSettings() }
+        findViewById<View?>(R.id.hcCircleStyle)?.setOnClickListener { hideHomeCustomize(); settingsOverlay.isVisible = true; showSettingsCategory("appearance") }
         val refresh = { gridAdapter.notifyDataSetChanged(); drawerAdapter.notifyDataSetChanged(); renderDock(); renderCurrentPage() }
         findViewById<View?>(R.id.iconTintDefaultBtn)?.setOnClickListener { prefs.iconTintMode = "default"; refresh() }
         findViewById<View?>(R.id.iconTintLightBtn)?.setOnClickListener { prefs.iconTintMode = "light"; refresh() }
@@ -4779,28 +4833,43 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // position
+        // position - pop from icon
         val loc = IntArray(2); view.getLocationOnScreen(loc)
-        val iconSize = view.width.coerceAtLeast(dp(48))
+        val baseIcon = view.width.coerceAtLeast(dp(48))
+        val iconSize = (baseIcon * 1.25f).toInt()
         preview.setImageDrawable(app.icon.constantState?.newDrawable()?.mutate() ?: app.icon)
-        preview.layoutParams = FrameLayout.LayoutParams(iconSize, iconSize).apply { leftMargin = loc[0]; topMargin = loc[1] }
+        preview.layoutParams = FrameLayout.LayoutParams(iconSize, iconSize).apply { leftMargin = loc[0] - (iconSize-baseIcon)/2; topMargin = loc[1] - (iconSize-baseIcon)/2 }
         preview.isVisible = true
+        preview.scaleX = 0.85f; preview.scaleY = 0.85f
+        preview.animate().scaleX(1f).scaleY(1f).setDuration(180).setInterpolator(OvershootInterpolator(1.4f)).start()
         AppGridAdapter.applyShape(preview, prefs.iconShape, currentCornerRadii())
 
         overlay.isVisible = true
+        overlay.alpha = 0f
+        overlay.animate().alpha(1f).setDuration(140).start()
         overlay.bringToFront()
+        card.scaleX = 0.92f; card.scaleY = 0.92f; card.alpha = 0f
         card.post {
             val lp = card.layoutParams as FrameLayout.LayoutParams
             val screenW = root.width
             val screenH = root.height
+            val maxH = screenH - dp(24)
+            if (card.height > maxH) {
+                val s = maxH.toFloat() / card.height.toFloat()
+                card.scaleX = s; card.scaleY = s
+                card.pivotX = 0f; card.pivotY = 0f
+            }
+            val cw = (card.width * card.scaleX).toInt()
+            val ch = (card.height * card.scaleY).toInt()
             var left = loc[0]
             var top = loc[1] + iconSize + dp(8)
-            if (left + card.width > screenW - dp(12)) left = screenW - card.width - dp(12)
+            if (top + ch > screenH - dp(12)) top = loc[1] - ch - dp(8)
+            if (left + cw > screenW - dp(12)) left = screenW - cw - dp(12)
             if (left < dp(12)) left = dp(12)
-            if (top + card.height > screenH - dp(12)) top = loc[1] - card.height - dp(8)
             if (top < dp(12)) top = dp(12)
             lp.leftMargin = left; lp.topMargin = top
             card.layoutParams = lp
+            card.animate().alpha(1f).scaleX(if (card.scaleX < 1f) card.scaleX else 1f).scaleY(if (card.scaleY < 1f) card.scaleY else 1f).setDuration(180).setInterpolator(DecelerateInterpolator(1.8f)).start()
         }
 
         if (prefs.blurEnabled && !prefs.powerSaving && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
