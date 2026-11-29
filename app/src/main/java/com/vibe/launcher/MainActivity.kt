@@ -134,9 +134,13 @@ class MainActivity : AppCompatActivity() {
     }
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_SCREEN_OFF && prefs.aodEnabled) {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this@MainActivity)) {
-                    startAodOverlay()
+            val canDraw = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this@MainActivity)
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    if ((prefs.aodEnabled || prefs.lockScreenEnabled) && canDraw) startAodOverlay()
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    if (prefs.lockScreenEnabled && canDraw && aodView == null) startAodOverlay()
                 }
             }
         }
@@ -268,6 +272,7 @@ class MainActivity : AppCompatActivity() {
         setupDock()
         setupSettings()
         applySettingsHyperStyle()
+        applySettingsIconStyle()
         setupGestures()
         setupHomeCustomize()
         setupBack()
@@ -288,7 +293,11 @@ class MainActivity : AppCompatActivity() {
         applyScreenInsets()
         updateVirtualStatusBar()
         try { registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT)) } catch (_: Exception) {}
-        try { registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF)) } catch (_: Exception) {}
+        try {
+            val f = IntentFilter(Intent.ACTION_SCREEN_OFF)
+            f.addAction(Intent.ACTION_SCREEN_ON)
+            registerReceiver(screenOffReceiver, f)
+        } catch (_: Exception) {}
         try { registerReceiver(volumeReceiver, IntentFilter("android.media.VOLUME_CHANGED_ACTION")) } catch (_: Exception) {}
         try {
             val pf = IntentFilter().apply { addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_REPLACED); addDataScheme("package") }
@@ -323,7 +332,9 @@ class MainActivity : AppCompatActivity() {
             playCameraGenieClose()
         } else if (pendingLaunch || openAnimating) {
             pendingLaunch = false
+            val k = lastLaunchKey
             playCloseAnimation()
+            root.postDelayed({ playIconCloseTemplate(k) }, 260)
         } else {
             closeTargetView?.alpha = 1f; closeTargetView = null
             clearBlur()
@@ -1404,12 +1415,15 @@ class MainActivity : AppCompatActivity() {
         updateIconShapeLabel()
         findViewById<Button>(R.id.iconShapeBtn).setOnClickListener { showIconShapePicker() }
         setupCornerSeekbars()
+        setupLockSettings()
         updateCornerPreview()
         updateUnlockLabel()
         findViewById<Button>(R.id.unlockAnimBtn).setOnClickListener { showUnlockAnimPicker() }
         findViewById<SeekBar?>(R.id.iosOldTopScaleSeek)?.let { bindSeek(it, prefs.iosOldTopScale, 120, 400) { v -> prefs.iosOldTopScale = v; updateUnlockLabel() } }
         findViewById<SeekBar?>(R.id.iosOldBottomScaleSeek)?.let { bindSeek(it, prefs.iosOldBottomScale, 100, 180) { v -> prefs.iosOldBottomScale = v; updateUnlockLabel() } }
         findViewById<SeekBar?>(R.id.iosOldSpeedSeek)?.let { bindSeek(it, prefs.iosOldSpeed, 40, 220) { v -> prefs.iosOldSpeed = v; updateUnlockLabel() } }
+        findViewById<SeekBar?>(R.id.settingsGearSpinSeek)?.let { bindSeek(it, prefs.settingsGearSpin, 0, 300) { v -> prefs.settingsGearSpin = v; findViewById<TextView?>(R.id.settingsGearSpinLabel)?.text = "Интенсивность анимаций иконок: ${v}%" } }
+        findViewById<TextView?>(R.id.settingsGearSpinLabel)?.text = "Интенсивность анимаций иконок: ${prefs.settingsGearSpin}%"
         updateDrawerStyleLabel()
         findViewById<Button>(R.id.drawerStyleBtn).setOnClickListener { showDrawerStylePicker() }
         updateDrawerLayoutLabel()
@@ -1926,12 +1940,17 @@ class MainActivity : AppCompatActivity() {
             val now = java.util.Date()
             text = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now)
             setTextColor(Color.WHITE)
-            textSize = prefs.aodClockSize.toFloat()
+            textSize = if (style == "iphone") (prefs.aodClockSize.toFloat() * 1.25f) else prefs.aodClockSize.toFloat()
             typeface = if (prefs.aodFontBold) android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
                        else android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
             if (style == "nothing") {
                 typeface = android.graphics.Typeface.MONOSPACE
                 letterSpacing = 0.08f
+            }
+            if (style == "iphone") {
+                typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+                scaleY = 1.45f
+                letterSpacing = -0.02f
             }
         }
         val date = TextView(this).apply {
@@ -1951,6 +1970,13 @@ class MainActivity : AppCompatActivity() {
             isVisible = prefs.aodStyle == "miui13"
         }
 
+        val swipeHint = TextView(this).apply {
+            text = "⌃  Свайп вверх"
+            setTextColor(0x99FFFFFF.toInt())
+            textSize = 13f
+            alpha = 0f
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+        }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val g = when (prefs.aodStyle) {
@@ -1961,6 +1987,7 @@ class MainActivity : AppCompatActivity() {
             addView(clock)
             addView(date)
             addView(weather)
+            if (prefs.lockScreenSwipeUnlock && !preview) addView(swipeHint)
         }
         val lp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT)
         // position by percent
@@ -1991,13 +2018,82 @@ class MainActivity : AppCompatActivity() {
             container.addView(fp, fpLp)
         }
 
+        if (prefs.lockScreenShortcuts) {
+            fun shortcut(res: Int, onClick: (View) -> Unit): ImageView {
+                return ImageView(this).apply {
+                    setImageResource(res)
+                    setColorFilter(0xEEFFFFFF.toInt())
+                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                    background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(0x33FFFFFF) }
+                    setOnClickListener { onClick(this) }
+                }
+            }
+            val flash = shortcut(android.R.drawable.ic_menu_view) { v ->
+                try {
+                    val cam = getSystemService(Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+                    val id = cam.cameraIdList.firstOrNull()
+                    if (id != null) {
+                        val current = v.tag as? Boolean ?: false
+                        cam.setTorchMode(id, !current)
+                        v.tag = !current
+                    }
+                } catch (_: Exception) { }
+            }
+            val camBtn = shortcut(android.R.drawable.ic_menu_camera) { _ ->
+                try { startActivity(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+            }
+            val fl = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT)
+            fl.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.START
+            fl.marginStart = dp(28); fl.bottomMargin = dp(56)
+            val fr = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT)
+            fr.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.END
+            fr.marginEnd = dp(28); fr.bottomMargin = dp(56)
+            container.addView(flash, fl)
+            container.addView(camBtn, fr)
+        }
+
         if (!preview) {
-            container.setOnClickListener {
-                val now = System.currentTimeMillis()
-                if (now - aodLastTap > 600) aodTapCount = 0
-                aodLastTap = now; aodTapCount++
-                val need = if (prefs.aodTapToWake == "single") 1 else 2
-                if (aodTapCount >= need) { aodTapCount = 0; hideAodWithAnimation() }
+            var startY = 0f
+            var dragging = false
+            container.setOnTouchListener { _, ev ->
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { startY = ev.y; dragging = false; false }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dy = startY - ev.y
+                        if (prefs.lockScreenSwipeUnlock && dy > dp(20)) {
+                            dragging = true
+                            val maxDrag = root.height.toFloat() * 0.35f
+                            val t = -dy.coerceAtMost(maxDrag) * 0.45f
+                            col.translationY = t
+                            swipeHint.alpha = ((dy - dp(20)) / dp(80)).coerceIn(0f, 1f)
+                            col.alpha = (1f - (dy / (maxDrag * 2.2f))).coerceIn(0.55f, 1f)
+                        }
+                        dragging
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        val dy = startY - ev.y
+                        if (prefs.lockScreenSwipeUnlock && dy > dp(120)) {
+                            col.animate().translationY(-root.height.toFloat() * 0.25f).alpha(0f).setDuration(220).withEndAction { hideAodWithAnimation() }.start()
+                            true
+                        } else {
+                            if (dragging) {
+                                col.animate().translationY(0f).alpha(1f).setDuration(220).setInterpolator(DecelerateInterpolator(2f)).start()
+                                swipeHint.animate().alpha(0f).setDuration(180).start()
+                            }
+                            // tap-to-wake
+                            val now = System.currentTimeMillis()
+                            if (!dragging && ev.actionMasked == MotionEvent.ACTION_UP) {
+                                if (now - aodLastTap > 600) aodTapCount = 0
+                                aodLastTap = now; aodTapCount++
+                                val need = if (prefs.aodTapToWake == "single") 1 else 2
+                                if (aodTapCount >= need) { aodTapCount = 0; hideAodWithAnimation() }
+                            }
+                            dragging = false
+                            true
+                        }
+                    }
+                    else -> false
+                }
             }
         }
         container.alpha = 0f
@@ -2010,15 +2106,21 @@ class MainActivity : AppCompatActivity() {
         try {
             val wm = getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else @Suppress("DEPRECATION") android.view.WindowManager.LayoutParams.TYPE_PHONE
+            var flags = android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN or
+                android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
             val lp = android.view.WindowManager.LayoutParams(
                 android.view.WindowManager.LayoutParams.MATCH_PARENT,
                 android.view.WindowManager.LayoutParams.MATCH_PARENT, type,
-                android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN or android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                flags,
                 android.graphics.PixelFormat.TRANSLUCENT
             )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
             val v = buildAodContent(preview = false)
-            // make clickable for tap-to-wake
-            lp.flags = lp.flags and android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
             wm.addView(v, lp)
             aodView = v
         } catch (_: Exception) {
@@ -2034,6 +2136,35 @@ class MainActivity : AppCompatActivity() {
     private fun stopAodOverlay() {
         try { aodView?.let { (getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).removeView(it) } } catch (_: Exception) {}
         aodView = null
+    }
+
+    private fun setupLockSettings() {
+        findViewById<SwitchMaterial?>(R.id.lockScreenEnabledSwitch)?.apply {
+            isChecked = prefs.lockScreenEnabled
+            setOnCheckedChangeListener { _, c -> prefs.lockScreenEnabled = c }
+        }
+        findViewById<SwitchMaterial?>(R.id.lockAodEnabledSwitch)?.apply {
+            isChecked = prefs.aodEnabled
+            setOnCheckedChangeListener { _, c -> prefs.aodEnabled = c }
+        }
+        findViewById<SwitchMaterial?>(R.id.lockSwipeUnlockSwitch)?.apply {
+            isChecked = prefs.lockScreenSwipeUnlock
+            setOnCheckedChangeListener { _, c -> prefs.lockScreenSwipeUnlock = c }
+        }
+        findViewById<SwitchMaterial?>(R.id.lockShortcutsSwitch)?.apply {
+            isChecked = prefs.lockScreenShortcuts
+            setOnCheckedChangeListener { _, c -> prefs.lockScreenShortcuts = c }
+        }
+        findViewById<Button?>(R.id.lockOverlayPermBtn)?.setOnClickListener {
+            try {
+                val intent = Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))
+                startActivity(intent)
+            } catch (_: Exception) { }
+        }
+        findViewById<Button?>(R.id.lockBatteryBtn)?.setOnClickListener {
+            try { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Exception) { }
+        }
+        findViewById<Button?>(R.id.lockAodSettingsBtn)?.setOnClickListener { openAodConfigScreen() }
     }
 
     private fun showAodSettingsDialog() {
@@ -2071,8 +2202,8 @@ class MainActivity : AppCompatActivity() {
 
         addLabel("Стиль AOD")
         val styleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("hyperos" to "HyperOS", "miui13" to "MIUI 13", "nothing" to "Nothing").forEach { (k, n) ->
-            styleRow.addView(Button(this).apply { text = n; setOnClickListener { prefs.aodStyle = k; refreshPreview() } },
+        listOf("hyperos" to "HyperOS", "miui13" to "MIUI 13", "nothing" to "Nothing", "iphone" to "iPhone").forEach { (k, n) ->
+            styleRow.addView(Button(this).apply { text = n; textSize = 12f; setOnClickListener { prefs.aodStyle = k; refreshPreview() } },
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
         controls.addView(styleRow)
@@ -2080,6 +2211,7 @@ class MainActivity : AppCompatActivity() {
         addLabel("Размер часов"); addSeek(prefs.aodClockSize - 24, 72) { prefs.aodClockSize = it + 24 }
         addLabel("Позиция X"); addSeek(prefs.aodClockX, 100) { prefs.aodClockX = it }
         addLabel("Позиция Y"); addSeek(prefs.aodClockY, 100) { prefs.aodClockY = it }
+        addBtn("Центрировать часы") { prefs.aodClockX = 50; prefs.aodClockY = 42; refreshPreview(); android.widget.Toast.makeText(this, "Часы по центру", android.widget.Toast.LENGTH_SHORT).show() }
 
         addBtn(if (prefs.aodFontBold) "Шрифт: жирный" else "Шрифт: тонкий") { b ->
             prefs.aodFontBold = !prefs.aodFontBold; (b as Button).text = if (prefs.aodFontBold) "Шрифт: жирный" else "Шрифт: тонкий"; refreshPreview()
@@ -2497,6 +2629,63 @@ class MainActivity : AppCompatActivity() {
         iconPackLabel.text = if (pkg.isBlank()) "Пакет иконок: системный" else "Пакет иконок: $pkg"
     }
 
+    private fun showPerAppAnimEditor(app: AppEntry) {
+        val options = arrayOf("По умолчанию", "Масштаб", "Слайд вверх", "Плавное появление", "Без анимации")
+        val vals = arrayOf("", "scale", "slide_up", "fade", "none")
+        val cur = prefs.getOpenAnim(app.key)
+        var sel = vals.indexOf(cur).coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle("Анимация открытия: ${app.label}")
+            .setSingleChoiceItems(options, sel) { _, which -> sel = which }
+            .setPositiveButton("OK") { _, _ -> prefs.setOpenAnim(app.key, vals[sel]); android.widget.Toast.makeText(this, "Сохранено", android.widget.Toast.LENGTH_SHORT).show() }
+            .setNegativeButton("Отмена", null).show()
+    }
+
+    private fun showCloseAnimPicker(app: AppEntry) {
+        val options = arrayOf("По умолчанию", "Шестерёнка", "Солнце (погода)", "Наклон (телефон)", "Pop (камера)", "Подпрыгивание", "Нет")
+        val vals = arrayOf("", "gear_spin", "weather_sun", "phone_tilt", "camera_pop", "bounce", "none")
+        val cur = prefs.getCloseAnim(app.key)
+        var sel = vals.indexOf(cur).coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle("Анимация закрытия: ${app.label}")
+            .setSingleChoiceItems(options, sel) { _, which -> sel = which }
+            .setPositiveButton("OK") { _, _ ->
+                prefs.setCloseAnim(app.key, vals[sel])
+                android.widget.Toast.makeText(this, "Сохранено", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("Сбросить") { _, _ -> prefs.setCloseAnim(app.key, ""); android.widget.Toast.makeText(this, "Сброшено", android.widget.Toast.LENGTH_SHORT).show() }
+            .setNegativeButton("Отмена", null).show()
+    }
+
+    private fun showSettingsIconStylePicker() {
+        val options = arrayOf("По умолчанию", "Альтернативная (шаблон)", "Сбросить")
+        var sel = if (prefs.settingsIconStyle == "alt") 1 else 0
+        AlertDialog.Builder(this).setTitle("Иконка настроек")
+            .setSingleChoiceItems(options, sel) { _, which -> sel = which }
+            .setPositiveButton("OK") { _, _ ->
+                prefs.settingsIconStyle = if (sel == 1) "alt" else "default"
+                applySettingsIconStyle()
+                android.widget.Toast.makeText(this, "Готово", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Отмена", null).show()
+    }
+
+    private fun applySettingsIconStyle() {
+        val btn = findViewById<ImageButton?>(R.id.settingsButton) ?: return
+        if (prefs.settingsIconStyle == "alt") {
+            btn.setImageResource(android.R.drawable.ic_menu_preferences)
+            btn.setColorFilter(0xFFE8EAED.toInt())
+            btn.background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(16).toFloat()
+                setColor(0xCC1C1C1E.toInt())
+                setStroke(dp(1), 0x55FFFFFF)
+            }
+        } else {
+            btn.setImageResource(android.R.drawable.ic_menu_manage)
+            btn.setColorFilter(androidx.core.content.ContextCompat.getColor(this, R.color.white))
+            btn.setBackgroundResource(R.drawable.bg_settings_button)
+        }
+    }
+
     private fun showIconEditDialog(app: AppEntry) {
         val opts = arrayOf("Из галереи", "Выбрать пакет иконок", "Сбросить иконку")
         AlertDialog.Builder(this)
@@ -2877,17 +3066,18 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.catRowSound).setOnClickListener { showSettingsCategory("sound") }
         findViewById<View>(R.id.catRowTouch).setOnClickListener { showSettingsCategory("touch") }
         findViewById<View>(R.id.catRowDesktop).setOnClickListener { showSettingsCategory("desktop") }
+        findViewById<View>(R.id.catRowLock).setOnClickListener { showSettingsCategory("lock") }
         findViewById<View>(R.id.catRowIsland).setOnClickListener { showSettingsCategory("island") }
         findViewById<View>(R.id.catRowAbout).setOnClickListener { showSettingsCategory("about") }
     }
 
     private fun closeSettingsOverlay() {
-        val intensity = 1f
+        val intensity = (prefs.settingsGearSpin.coerceIn(0, 300) / 100f)
         try {
             val btn = findViewById<View?>(R.id.settingsButton)
             btn?.animate()?.cancel()
             btn?.rotation = 0f
-            btn?.animate()?.rotationBy(360f * intensity)?.setDuration(520)?.setInterpolator(DecelerateInterpolator(2f))?.withEndAction { btn.rotation = 0f }?.start()
+            if (intensity > 0f) btn?.animate()?.rotationBy(360f * intensity)?.setDuration((420f / intensity.coerceAtLeast(0.4f)).toLong().coerceIn(250L, 900L))?.setInterpolator(DecelerateInterpolator(2f))?.withEndAction { btn.rotation = 0f }?.start()
         } catch (_: Exception) {}
         settingsOverlay.isVisible = false
     }
@@ -2907,8 +3097,8 @@ class MainActivity : AppCompatActivity() {
             (detail.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.NO_GRAVITY }
             findViewById<View>(R.id.settingsBackBtn).isVisible = true
         }
-        listOf(R.id.catAppearance, R.id.catThemes, R.id.catAnimations, R.id.catHome, R.id.catDock, R.id.catScreen, R.id.catDrawer, R.id.catPower, R.id.catSound, R.id.catTouch, R.id.catDesktop, R.id.catIsland, R.id.catAbout).forEach {
-            findViewById<View>(it).isVisible = landscape && it == R.id.catAppearance
+        listOf(R.id.catAppearance, R.id.catThemes, R.id.catAnimations, R.id.catHome, R.id.catDock, R.id.catScreen, R.id.catDrawer, R.id.catPower, R.id.catSound, R.id.catTouch, R.id.catDesktop, R.id.catLock, R.id.catIsland, R.id.catAbout).forEach {
+            findViewById<View?>(it)?.isVisible = landscape && it == R.id.catAppearance
         }
         if (landscape) findViewById<TextView>(R.id.settingsDetailTitle).text = "Внешний вид"
     }
@@ -2929,6 +3119,7 @@ class MainActivity : AppCompatActivity() {
             "sound" to (R.id.catSound to "Звук"),
             "touch" to (R.id.catTouch to "Касание"),
             "desktop" to (R.id.catDesktop to "Рабочий стол и обои"),
+            "lock" to (R.id.catLock to "Экран блокировки / AOD"),
             "island" to (R.id.catIsland to "Dynamic Island"),
             "about" to (R.id.catAbout to "О лаунчере")
         )
@@ -2942,21 +3133,21 @@ class MainActivity : AppCompatActivity() {
             (detail.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.NO_GRAVITY }
             findViewById<View>(R.id.settingsBackBtn).isVisible = true
         }
-        map.forEach { (k, v) -> findViewById<View>(v.first).isVisible = k == cat }
-        findViewById<TextView>(R.id.settingsDetailTitle).text = map[cat]?.second ?: "Настройки"
+        map.forEach { (k, v) -> findViewById<View?>(v.first)?.isVisible = k == cat }
+        findViewById<TextView?>(R.id.settingsDetailTitle)?.text = map[cat]?.second ?: "Настройки"
         if (cat == "about") updateAboutInfo()
     }
 
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка проверена: 1.63-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка проверена: 1.64-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Исправлен случайный тап по иконке при перелистывании страниц рабочего стола.
-                • Превью углов иконок в настройках теперь меняется при настройке радиусов.
-                • Переключатели/ползунки в настройках стилизованы ближе к HyperOS/iOS (зелёный/серый).
-                • При закрытии настроек кнопка настроек делает анимацию вращения.
-                • iPhone (старая iOS): дефолт 300% для верхних 3 рядов + ползунки тонкой настройки.
+                • Экран блокировки/AOD: категория в настройках, overlay-разрешение, фон без ограничений, двойной тап/свайп вверх для разблокировки, ярлыки фонарик/камера, стиль iPhone.
+                • AOD: центрирование часов, улучшенный drag-to-unlock с подсказкой, стили HyperOS/MIUI/Nothing/iPhone.
+                • Анимации закрытия приложений: шаблоны (шестерёнка/солнце/телефон/камера/подпрыгивание) на иконку, интенсивность в настройках.
+                • Иконка настроек: альтернативный шаблон/сброс через меню иконки.
+                • Мелкие фиксы: случайный тап при свайпе страниц, превью углов, стиль переключателей/ползунков.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -4159,6 +4350,8 @@ class MainActivity : AppCompatActivity() {
             } else {
                 val app = dockApps[i]
                 if (app != null) {
+                    item.setTag(R.id.appIcon, app.key)
+                    icon.setTag(R.id.appIcon, app.key)
                     icon.setImageDrawable(app.icon)
                     label.text = app.label
                     AppGridAdapter.applyShape(icon, prefs.iconShape, currentCornerRadii())
@@ -4166,6 +4359,7 @@ class MainActivity : AppCompatActivity() {
                     item.setOnLongClickListener { showIconMenu(app, item, fromDock = i, fromDrawer = false) }
                     item.alpha = 1f
                 } else {
+                    item.setTag(R.id.appIcon, null)
                     item.alpha = 0f
                 }
                 item.setOnDragListener { _, event -> handleDockSlotDrag(i, event) }
@@ -4572,6 +4766,10 @@ class MainActivity : AppCompatActivity() {
             addOption("На страницу...") { showPageManager(app.key) }
             addOption("Изменить иконку") { showIconEditDialog(app) }
             addOption("Настроить анимацию открытия") { showPerAppAnimEditor(app) }
+            addOption("Анимация закрытия") { showCloseAnimPicker(app) }
+            if (app.packageName == packageName || app.key.contains("Settings") || app.packageName.contains("settings")) {
+                addOption("Стиль иконки настроек") { showSettingsIconStylePicker() }
+            }
             if (!fromDrawer) {
                 addOption("Убрать с рабочего стола") {
                     animateShatter(view) {
@@ -5188,6 +5386,85 @@ class MainActivity : AppCompatActivity() {
                 .setInterpolator(DecelerateInterpolator(1.4f))
                 .withEndAction { if (openAnimating) { openAnimating = false; onEnd() } }
                 .start()
+        }
+    }
+
+    private fun resolveCloseAnimTemplate(key: String): String {
+        val custom = prefs.getCloseAnim(key)
+        if (custom.isNotBlank()) return custom
+        // defaults by package/activity
+        return when {
+            key.contains("Settings") || key.contains(".settings") -> "gear_spin"
+            key.contains("dialer") || key.contains("phone") || key.contains("Dialtacts") -> "phone_tilt"
+            key.contains("weather") || key.contains("Weather") -> "weather_sun"
+            key.contains("camera") || key.contains("Camera") -> "camera_pop"
+            else -> ""
+        }
+    }
+
+    private fun findIconViewForKey(key: String): View? {
+        // dock
+        for (i in 0 until dockContainer.childCount) {
+            val v = dockContainer.getChildAt(i)
+            val k = v.getTag(R.id.appIcon) as? String
+            if (k == key) return v.findViewById(R.id.appIcon) ?: v
+        }
+        // grid
+        val items = currentPageItems()
+        for (i in 0 until gridRecycler.childCount) {
+            val child = gridRecycler.getChildAt(i)
+            val vh = gridRecycler.getChildViewHolder(child) as? AppGridAdapter.VH ?: continue
+            val pos = vh.bindingAdapterPosition
+            if (pos in items.indices && items[pos]?.key == key) return child.findViewById(R.id.appIcon) ?: child
+        }
+        return null
+    }
+
+    private fun playIconCloseTemplate(key: String?) {
+        val k = key ?: return
+        val template = resolveCloseAnimTemplate(k)
+        if (template.isBlank()) return
+        val view = when {
+            template == "gear_spin" && (k.contains("Settings") || prefs.settingsIconStyle == "alt") -> findViewById<View?>(R.id.settingsButton) ?: findIconViewForKey(k)
+            else -> findIconViewForKey(k)
+        } ?: return
+        val intensity = (prefs.settingsGearSpin.coerceIn(0, 300) / 100f).coerceAtLeast(0f)
+        if (intensity <= 0f) return
+        view.animate().cancel()
+        when (template) {
+            "gear_spin" -> {
+                view.rotation = 0f
+                view.animate().rotationBy(360f * intensity).setDuration((520f / intensity.coerceAtLeast(0.4f)).toLong().coerceIn(260L, 900L))
+                    .setInterpolator(DecelerateInterpolator(2f)).withEndAction { view.rotation = 0f }.start()
+            }
+            "weather_sun" -> {
+                view.translationY = 0f; view.alpha = 1f
+                view.animate().translationYBy(-dp(10).toFloat() * intensity).setDuration(220).withEndAction {
+                    view.animate().translationY(0f).setDuration(320).setInterpolator(OvershootInterpolator(1.2f)).start()
+                }.start()
+                view.animate().rotationBy(90f * intensity).setDuration(540).withEndAction { view.animate().rotation(0f).setDuration(200).start() }.start()
+            }
+            "phone_tilt" -> {
+                view.rotation = 0f
+                view.animate().rotation(-35f * intensity.coerceAtMost(1.5f)).setDuration(180).withEndAction {
+                    view.animate().rotation(0f).setDuration(380).setInterpolator(OvershootInterpolator(2f)).start()
+                }.start()
+            }
+            "camera_pop" -> {
+                view.animate().scaleX(1f + 0.15f * intensity).scaleY(1f + 0.15f * intensity).setDuration(140).withEndAction {
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(OvershootInterpolator(2f)).start()
+                }.start()
+            }
+            "bounce" -> {
+                view.animate().translationYBy(-dp(8).toFloat() * intensity).setDuration(160).withEndAction {
+                    view.animate().translationY(0f).setDuration(280).setInterpolator(OvershootInterpolator(2f)).start()
+                }.start()
+            }
+            else -> {
+                view.animate().scaleX(0.92f).scaleY(0.92f).setDuration(120).withEndAction {
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(OvershootInterpolator(1.5f)).start()
+                }.start()
+            }
         }
     }
 
