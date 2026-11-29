@@ -5,6 +5,7 @@ import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
 import android.content.ComponentName
 import android.content.res.Configuration
@@ -244,6 +245,12 @@ class MainActivity : AppCompatActivity() {
     private var gestureRecentsShown = false
     private var gestureRecentsPanel: LinearLayout? = null
     private var closeTargetView: View? = null
+    private lateinit var shadeAdapter: ShadeNotificationAdapter
+    private val shadeReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
+            if (intent?.action == "com.vibe.launcher.SHADE_CHANGED") renderShadeNotifications()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -267,6 +274,8 @@ class MainActivity : AppCompatActivity() {
         settingsButton = findViewById(R.id.settingsButton)
         quickPanel = findViewById(R.id.quickPanel)
         settingsOverlay = findViewById(R.id.settingsOverlay)
+        setupShade()
+        setupGlassShadeSettings()
         flagshipSwitch = findViewById(R.id.flagshipSwitch)
         blurSwitch = findViewById(R.id.blurSwitch)
         appDrawer = findViewById(R.id.appDrawer)
@@ -335,6 +344,15 @@ class MainActivity : AppCompatActivity() {
         try { appWidgetHost?.startListening() } catch (_: Exception) {}
         updateGestureOverlayService()
         updateSidebarUi()
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(shadeReceiver, android.content.IntentFilter("com.vibe.launcher.SHADE_CHANGED"), android.content.Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(shadeReceiver, android.content.IntentFilter("com.vibe.launcher.SHADE_CHANGED"))
+            }
+        } catch (_: Exception) {}
+        renderShadeNotifications()
         if (!widgetsRestored) { widgetsRestored = true; root.post { restoreWidgets() } }
         quickPanel.isVisible = false; settingsButton.isVisible = false
         quickPanel.isVisible = false
@@ -356,6 +374,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         try { appWidgetHost?.stopListening() } catch (_: Exception) {}
+        try { unregisterReceiver(shadeReceiver) } catch (_: Exception) {}
         super.onPause()
     }
 
@@ -3178,6 +3197,8 @@ class MainActivity : AppCompatActivity() {
     private fun setupSettingsNavigation() {
         findViewById<View>(R.id.settingsBackBtn).setOnClickListener { showSettingsMain() }
         findViewById<View>(R.id.catRowAppearance).setOnClickListener { showSettingsCategory("appearance") }
+        findViewById<View>(R.id.catRowGlass).setOnClickListener { showSettingsCategory("glass") }
+        findViewById<View>(R.id.catRowShade).setOnClickListener { showSettingsCategory("shade") }
         findViewById<View>(R.id.catRowThemes).setOnClickListener { showSettingsCategory("themes") }
         findViewById<View>(R.id.catRowAnimations).setOnClickListener { showSettingsCategory("animations") }
         findViewById<View>(R.id.catRowHome).setOnClickListener { showSettingsCategory("home") }
@@ -3204,10 +3225,116 @@ class MainActivity : AppCompatActivity() {
         settingsOverlay.isVisible = false
     }
 
+    private fun isNotificationAccessEnabled(): Boolean {
+        val enabled = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
+        return enabled.contains(packageName)
+    }
+
+    private fun setupShade() {
+        val rv = findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.shadeNotifList)
+        shadeAdapter = ShadeNotificationAdapter(prefs) { /* long press clear single not supported without key; ignore */ }
+        rv.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
+        rv.adapter = shadeAdapter
+        findViewById<View?>(R.id.shadeClearBtn)?.setOnClickListener { IslandNotificationService.clearAll(); renderShadeNotifications() }
+        findViewById<View?>(R.id.shadePermissionBtn)?.setOnClickListener {
+            try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) {}
+        }
+        findViewById<View?>(R.id.shadeQaWifi)?.setOnClickListener { try { startActivity(Intent(android.provider.Settings.Panel.ACTION_WIFI)) } catch (_: Exception) { try { startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) } catch (_: Exception) {} } }
+        findViewById<View?>(R.id.shadeQaBt)?.setOnClickListener { try { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {} }
+        findViewById<View?>(R.id.shadeQaFlash)?.setOnClickListener { toggleFlashlightQuick() }
+        findViewById<View?>(R.id.shadeQaSettings)?.setOnClickListener { hideShade(); showSettingsMain(); settingsOverlay.isVisible = true }
+        findViewById<View?>(R.id.shadeScrim)?.setOnClickListener { hideShade() }
+        findViewById<View?>(R.id.shadeOverlay)?.setOnTouchListener { _, ev ->
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) shadeTouchY = ev.rawY
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                val dy = shadeTouchY - ev.rawY
+                if (dy > 80 * resources.displayMetrics.density) hideShade()
+            }
+            false
+        }
+    }
+
+    private fun setupGlassShadeSettings() {
+        findViewById<com.google.android.material.switchmaterial.SwitchMaterial?>(R.id.glassEnabledSwitch)?.apply { isChecked = prefs.glassEnabled; setOnCheckedChangeListener { _, c -> prefs.glassEnabled = c } }
+        findViewById<com.google.android.material.switchmaterial.SwitchMaterial?>(R.id.glassIconEdgesSwitch)?.apply { isChecked = prefs.glassIconEdges; setOnCheckedChangeListener { _, c -> prefs.glassIconEdges = c } }
+        fun bind(id: Int, labelId: Int, value: Int, max: Int, name: String, onSet: (Int)->Unit) {
+            findViewById<TextView?>(labelId)?.text = "$name: $value%"
+            findViewById<SeekBar?>(id)?.apply {
+                this.max = max; progress = value.coerceIn(0,max)
+                setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) { onSet(p); findViewById<TextView?>(labelId)?.text = "$name: $p%" } }
+                    override fun onStartTrackingTouch(s: SeekBar?) {}
+                    override fun onStopTrackingTouch(s: SeekBar?) {}
+                })
+            }
+        }
+        bind(R.id.glassOpacitySeek, R.id.glassOpacityLabel, prefs.glassOpacity, 90, "Прозрачность") { prefs.glassOpacity = it }
+        bind(R.id.glassBlurSeek, R.id.glassBlurLabel, prefs.glassBlur, 100, "Размытие") { prefs.glassBlur = it }
+        bind(R.id.glassHighlightSeek, R.id.glassHighlightLabel, prefs.glassHighlight, 100, "Блики") { prefs.glassHighlight = it }
+        bind(R.id.glassBorderSeek, R.id.glassBorderLabel, prefs.glassBorder, 100, "Грань") { prefs.glassBorder = it }
+
+        findViewById<com.google.android.material.switchmaterial.SwitchMaterial?>(R.id.shadeEnabledSwitch)?.apply { isChecked = prefs.shadeEnabled; setOnCheckedChangeListener { _, c -> prefs.shadeEnabled = c } }
+        findViewById<com.google.android.material.switchmaterial.SwitchMaterial?>(R.id.shadeGlassCardsSwitch)?.apply { isChecked = prefs.shadeGlassCards; setOnCheckedChangeListener { _, c -> prefs.shadeGlassCards = c; renderShadeNotifications() } }
+        findViewById<com.google.android.material.switchmaterial.SwitchMaterial?>(R.id.shadeGroupingSwitch)?.apply { isChecked = prefs.shadeGrouping; setOnCheckedChangeListener { _, c -> prefs.shadeGrouping = c; renderShadeNotifications() } }
+        findViewById<com.google.android.material.switchmaterial.SwitchMaterial?>(R.id.shadeStackingSwitch)?.apply { isChecked = prefs.shadeStacking; setOnCheckedChangeListener { _, c -> prefs.shadeStacking = c } }
+        bind(R.id.shadeAnimSpeedSeek, R.id.shadeAnimSpeedLabel, prefs.shadeAnimSpeed, 160, "Скорость анимаций") { prefs.shadeAnimSpeed = it }
+        bind(R.id.shadeBlurSeek, R.id.shadeBlurLabel, prefs.shadeBlur, 100, "Размытие шторки") { prefs.shadeBlur = it }
+        bind(R.id.shadeSensitivitySeek, R.id.shadeSensitivityLabel, prefs.shadeSwipeSensitivity, 160, "Чувствительность свайпа") { prefs.shadeSwipeSensitivity = it }
+        findViewById<Button?>(R.id.shadeOpenNotifAccessBtn)?.setOnClickListener {
+            try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) {}
+        }
+    }
+
+    private var shadeTouchY = 0f
+    private var shadeFlashOn = false
+    private fun toggleFlashlightQuick() {
+        try {
+            val cam = getSystemService(android.content.Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+            val id = cam.cameraIdList.firstOrNull() ?: return
+            shadeFlashOn = !shadeFlashOn
+            cam.setTorchMode(id, shadeFlashOn)
+        } catch (_: Exception) {}
+    }
+
+    private fun renderShadeNotifications() {
+        val hasAccess = isNotificationAccessEnabled()
+        findViewById<View?>(R.id.shadePermissionBtn)?.isVisible = !hasAccess
+        findViewById<View?>(R.id.shadeEmpty)?.isVisible = hasAccess && IslandNotificationService.snapshot().isEmpty()
+        if (!hasAccess) {
+            shadeAdapter.items = emptyList()
+            findViewById<View?>(R.id.shadeEmpty)?.isVisible = false
+        } else {
+            val list = IslandNotificationService.snapshot()
+            shadeAdapter.items = list
+            findViewById<View?>(R.id.shadeEmpty)?.isVisible = list.isEmpty()
+        }
+        val panel = findViewById<View?>(R.id.shadePanel)
+        if (panel != null && prefs.shadeGlassCards) GlassEffect.apply(panel, prefs, 24f)
+    }
+
+    fun showShade() {
+        if (!prefs.shadeEnabled) return
+        val overlay = findViewById<View?>(R.id.shadeOverlay) ?: return
+        renderShadeNotifications()
+        overlay.alpha = 0f
+        overlay.isVisible = true
+        overlay.animate().alpha(1f).setDuration((220f * 100f / prefs.shadeAnimSpeed.coerceAtLeast(40)).toLong()).start()
+        val panel = findViewById<View?>(R.id.shadePanel)
+        panel?.translationY = -40f
+        panel?.animate()?.translationY(0f)?.setDuration((280f * 100f / prefs.shadeAnimSpeed.coerceAtLeast(40)).toLong())?.setInterpolator(DecelerateInterpolator(1.6f))?.start()
+    }
+
+    fun hideShade() {
+        val overlay = findViewById<View?>(R.id.shadeOverlay) ?: return
+        if (!overlay.isVisible) return
+        overlay.animate().alpha(0f).setDuration(180).withEndAction { overlay.isVisible = false; overlay.alpha = 1f }.start()
+    }
+
     private fun showSettingsMain() {
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val main = findViewById<View>(R.id.settingsMain)
         val detail = findViewById<View>(R.id.settingsDetail)
+        if (prefs.glassEnabled) { GlassEffect.apply(main, prefs, 20f); GlassEffect.apply(detail, prefs, 20f) }
         if (landscape) {
             main.isVisible = true; detail.isVisible = true
             (main.layoutParams as FrameLayout.LayoutParams).apply { width = (resources.displayMetrics.widthPixels * 0.36f).toInt(); height = FrameLayout.LayoutParams.MATCH_PARENT; gravity = android.view.Gravity.START }
@@ -3219,7 +3346,7 @@ class MainActivity : AppCompatActivity() {
             (detail.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.NO_GRAVITY }
             findViewById<View>(R.id.settingsBackBtn).isVisible = true
         }
-        listOf(R.id.catAppearance, R.id.catThemes, R.id.catAnimations, R.id.catHome, R.id.catDock, R.id.catScreen, R.id.catDrawer, R.id.catPower, R.id.catSound, R.id.catTouch, R.id.catDesktop, R.id.catLock, R.id.catIsland, R.id.catAbout).forEach {
+        listOf(R.id.catAppearance, R.id.catGlass, R.id.catShade, R.id.catThemes, R.id.catAnimations, R.id.catHome, R.id.catDock, R.id.catScreen, R.id.catDrawer, R.id.catPower, R.id.catSound, R.id.catTouch, R.id.catDesktop, R.id.catLock, R.id.catIsland, R.id.catAbout).forEach {
             findViewById<View?>(it)?.isVisible = landscape && it == R.id.catAppearance
         }
         if (landscape) findViewById<TextView>(R.id.settingsDetailTitle).text = "Внешний вид"
@@ -3231,6 +3358,8 @@ class MainActivity : AppCompatActivity() {
         val detail = findViewById<View>(R.id.settingsDetail)
         val map = mapOf(
             "appearance" to (R.id.catAppearance to "Внешний вид"),
+            "glass" to (R.id.catGlass to "Liquid Glass"),
+            "shade" to (R.id.catShade to "Шторка уведомлений"),
             "themes" to (R.id.catThemes to "Темы"),
             "animations" to (R.id.catAnimations to "Анимации"),
             "home" to (R.id.catHome to "Рабочий стол"),
@@ -3263,11 +3392,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.79-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.80-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Полоска жестов: смещение X/Y, следование за пальцем, затухание, удержание для 4 слотов недавних, долгий hold для системных recents.
-                • Поворот окна в ландшафт для landscape-приложений при открытии/закрытии.
-                • MVP боковой панели HyperOS: тонкая полоска, панель до 15 приложений, запуск/удаление.
+                • Liquid Glass MVP: настройки стекла (прозрачность, размытие, блики, грань, грани иконок) и применение к панелям/шторке.
+                • Шторка уведомлений MVP: свайп вниз по пустому рабочему столу, карточки уведомлений, быстрые действия, очистка, доступ к Notification Access.
+                • IslandNotificationService хранит активные уведомления для шторки.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3691,6 +3820,8 @@ class MainActivity : AppCompatActivity() {
                         val atTop = !drawerRecycler.canScrollVertically(-1)
                         val fromTopZone = e1.y < (appDrawer.top + 180 * resources.displayMetrics.density)
                         if (atTop || fromTopZone) { closeDrawer(); return true }
+                    } else if (!settingsOverlay.isVisible && prefs.shadeEnabled && !isPointOnAppIcon(e1.rawX, e1.rawY)) {
+                        showShade(); return true
                     }
                 }
                 if (abs(dx) > abs(dy) && abs(dx) > 120 && abs(velocityX) > 200) {
