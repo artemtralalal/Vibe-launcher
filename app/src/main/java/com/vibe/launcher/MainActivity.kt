@@ -325,6 +325,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         try { appWidgetHost?.startListening() } catch (_: Exception) {}
+        updateGestureOverlayService()
         if (!widgetsRestored) { widgetsRestored = true; root.post { restoreWidgets() } }
         quickPanel.isVisible = false; settingsButton.isVisible = false
         quickPanel.isVisible = false
@@ -1430,7 +1431,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<SeekBar?>(R.id.shatterStrengthSeek)?.let { bindSeek(it, prefs.shatterStrength, 0, 200) { v -> prefs.shatterStrength = v; findViewById<TextView?>(R.id.shatterStrengthLabel)?.text = "Сила отскока/распада иконок: ${v}%" } }
         findViewById<TextView?>(R.id.shatterStrengthLabel)?.text = "Сила отскока/распада иконок: ${prefs.shatterStrength}%"
         findViewById<SwitchMaterial?>(R.id.hyperosThemeSwitch)?.apply { isChecked = prefs.hyperosTheme; setOnCheckedChangeListener { _, c -> prefs.hyperosTheme = c } }
-        findViewById<SwitchMaterial?>(R.id.gestureNavSwitch)?.apply { isChecked = prefs.gestureNav; setOnCheckedChangeListener { _, c -> prefs.gestureNav = c; applyScreenInsets() } }
+        findViewById<SwitchMaterial?>(R.id.gestureNavSwitch)?.apply { isChecked = prefs.gestureNav; setOnCheckedChangeListener { _, c -> prefs.gestureNav = c; applyScreenInsets(); updateGestureOverlayService() } }
         findViewById<Button?>(R.id.gestureOverlayPermBtn)?.setOnClickListener {
             try { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) {}
         }
@@ -1440,6 +1441,37 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button?>(R.id.gestureAccessibilityBtn)?.setOnClickListener {
             try { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
         }
+        findViewById<SwitchMaterial?>(R.id.gestureBarOverlaySwitch)?.apply {
+            isChecked = prefs.gestureBarOverlay
+            setOnCheckedChangeListener { _, c ->
+                prefs.gestureBarOverlay = c
+                if (c && !android.provider.Settings.canDrawOverlays(this@MainActivity)) {
+                    try { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+                }
+                updateGestureOverlayService()
+            }
+        }
+        findViewById<SeekBar?>(R.id.gestureBarHeightSeek)?.let { sb ->
+            sb.progress = (prefs.gestureBarHeightDp - 2).coerceIn(0, 14)
+            findViewById<TextView?>(R.id.gestureBarHeightLabel)?.text = "Высота полоски: ${prefs.gestureBarHeightDp}dp"
+            sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) { prefs.gestureBarHeightDp = p + 2; findViewById<TextView?>(R.id.gestureBarHeightLabel)?.text = "Высота полоски: ${prefs.gestureBarHeightDp}dp"; applyGestureBarAppearance(); updateGestureOverlayService() } }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        findViewById<SeekBar?>(R.id.gestureBarWidthSeek)?.let { sb ->
+            sb.progress = (prefs.gestureBarWidthDp - 60).coerceIn(0, 160)
+            findViewById<TextView?>(R.id.gestureBarWidthLabel)?.text = "Ширина полоски: ${prefs.gestureBarWidthDp}dp"
+            sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) { prefs.gestureBarWidthDp = p + 60; findViewById<TextView?>(R.id.gestureBarWidthLabel)?.text = "Ширина полоски: ${prefs.gestureBarWidthDp}dp"; applyGestureBarAppearance(); updateGestureOverlayService() } }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        findViewById<Button?>(R.id.gestureBarColorWhiteBtn)?.setOnClickListener { prefs.gestureBarColor = 0xE6FFFFFF.toInt(); applyGestureBarAppearance(); updateGestureOverlayService() }
+        findViewById<Button?>(R.id.gestureBarColorBlackBtn)?.setOnClickListener { prefs.gestureBarColor = 0xCC000000.toInt(); applyGestureBarAppearance(); updateGestureOverlayService() }
+        findViewById<Button?>(R.id.gestureBarColorAutoBtn)?.setOnClickListener { prefs.gestureBarColor = prefs.accentColor; applyGestureBarAppearance(); updateGestureOverlayService() }
         updateDrawerStyleLabel()
         findViewById<Button>(R.id.drawerStyleBtn).setOnClickListener { showDrawerStylePicker() }
         updateDrawerLayoutLabel()
@@ -1676,7 +1708,17 @@ class MainActivity : AppCompatActivity() {
             findViewById<View?>(R.id.gestureBar)?.let { gb ->
                 gb.isVisible = prefs.gestureNav
                 val lp = gb.layoutParams as? FrameLayout.LayoutParams
-                if (lp != null) { lp.bottomMargin = b + (8 * d).toInt(); gb.layoutParams = lp }
+                if (lp != null) {
+                    lp.width = (prefs.gestureBarWidthDp * d).toInt()
+                    lp.height = (prefs.gestureBarHeightDp * d).toInt()
+                    lp.bottomMargin = b + (8 * d).toInt()
+                    gb.layoutParams = lp
+                }
+                val bg = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = (prefs.gestureBarHeightDp * d) / 2f
+                    setColor(prefs.gestureBarColor)
+                }
+                gb.background = bg
             }
             // Apply same aspect-ratio insets to settings and overlays
             fun applyInsetMargins(v: View?) {
@@ -1690,6 +1732,30 @@ class MainActivity : AppCompatActivity() {
             applyInsetMargins(findViewById(R.id.aboutOverlay))
             updateVirtualStatusBar()
             applyOrientationLayout()
+        } catch (_: Exception) {}
+    }
+
+    private fun applyGestureBarAppearance() {
+        findViewById<View?>(R.id.gestureBar)?.let { gb ->
+            val d = resources.displayMetrics.density
+            val lp = gb.layoutParams as? FrameLayout.LayoutParams
+            if (lp != null) {
+                lp.width = (prefs.gestureBarWidthDp * d).toInt()
+                lp.height = (prefs.gestureBarHeightDp * d).toInt()
+                gb.layoutParams = lp
+            }
+            gb.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = (prefs.gestureBarHeightDp * d) / 2f
+                setColor(prefs.gestureBarColor)
+            }
+        }
+    }
+
+    private fun updateGestureOverlayService() {
+        val want = prefs.gestureNav && prefs.gestureBarOverlay && android.provider.Settings.canDrawOverlays(this)
+        val intent = Intent(this, GestureOverlayService::class.java)
+        try {
+            if (want) startService(intent) else stopService(intent)
         } catch (_: Exception) {}
     }
 
@@ -3163,11 +3229,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.72-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.73-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Свайп закрывает именно окно открытия приложения (animationOverlay) даже во время анимации, с физикой и возвратом в иконку/приложение.
-                • Полоска жестов стала тоньше и белой.
-                • Меню рабочего стола: старое круговое с подписями.
+                • Drag-to-move окна открытия: всегда следует за пальцем, можно тянуть в любую сторону и отпускать/фликом закрывать в иконку.
+                • Полоска жестов: настройки высоты/ширины/цвета, опция показа поверх других приложений через overlay-сервис.
+                • Исправлено перехватывание жестов page/global detector во время перетаскивания окна открытия.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3222,15 +3288,16 @@ class MainActivity : AppCompatActivity() {
                     openDragVT?.addMovement(ev)
                     val dx = ev.rawX - openDragStartX
                     val dy = ev.rawY - openDragStartY
-                    // dynamic drag: follow finger with resistance, scale down as pulled
-                    val pull = dy.coerceAtLeast(-80f * d)
-                    val progress = (pull / (root.height * 0.55f)).coerceIn(-0.08f, 1f)
-                    val scale = (openDragStartSX - progress * 0.78f).coerceIn(0.14f, 1.08f)
-                    ov.translationX = openDragStartTX + dx * (0.72f - progress * 0.15f)
-                    ov.translationY = openDragStartTY + pull * (0.58f - progress * 0.1f)
-                    ov.scaleX = scale; ov.scaleY = scale
-                    ov.rotation = (dx / root.width.coerceAtLeast(1)) * 10f
+                    // follow finger freely; scale down as window moves away from open position
+                    val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val progress = (dist / (root.height * 0.45f)).coerceIn(0f, 1f)
+                    val scale = (openDragStartSX - progress * 0.72f).coerceIn(0.16f, 1.05f)
                     ov.pivotX = ov.width / 2f; ov.pivotY = ov.height / 2f
+                    ov.translationX = openDragStartTX + dx
+                    ov.translationY = openDragStartTY + dy
+                    ov.scaleX = scale; ov.scaleY = scale
+                    ov.rotation = (dx / root.width.coerceAtLeast(1)) * 12f
+                    ov.rotationX = 0f; ov.rotationY = 0f
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -3241,8 +3308,11 @@ class MainActivity : AppCompatActivity() {
                     val vx = openDragVT?.xVelocity ?: 0f
                     val vy = openDragVT?.yVelocity ?: 0f
                     openDragVT?.recycle(); openDragVT = null
+                    val dx = ev.rawX - openDragStartX
                     val dy = ev.rawY - openDragStartY
-                    val shouldClose = dy > 110f * d || vy > 1400f || (dy > 60f * d && vy > 700f)
+                    val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val vDist = kotlin.math.sqrt(vx * vx + vy * vy)
+                    val shouldClose = dist > 90f * d || vDist > 1600f || (dist > 50f * d && vDist > 900f)
                     val bounds = lastLaunchBounds
                     if (shouldClose && bounds != null) {
                         // cancel pending open and close this exact window to icon
@@ -3254,14 +3324,15 @@ class MainActivity : AppCompatActivity() {
                         val endH = bounds[3].toFloat().coerceAtLeast(1f)
                         val endCx = bounds[0] + endW / 2f
                         val endCy = bounds[1] + endH / 2f
-                        val tx = endCx - screenW / 2f + vx * 0.04f
-                        val ty = endCy - screenH / 2f + vy.coerceAtMost(1200f) * 0.03f
+                        val tx = endCx - screenW / 2f
+                        val ty = endCy - screenH / 2f
                         val sx = (endW / screenW).coerceAtLeast(0.08f)
                         val sy = (endH / screenH).coerceAtLeast(0.08f)
-                        val dur = (220f + (1f - ((dy / (screenH * 0.5f)).coerceIn(0f, 1f))) * 180f).toLong().coerceIn(180L, 420L)
+                        // physics-ish duration: faster fling = quicker close, but always dynamic
+                        val dur = (280f - (vDist / 6000f).coerceIn(0f, 1f) * 120f).toLong().coerceIn(160L, 320L)
                         ov.animate().cancel()
                         ov.animate().translationX(tx).translationY(ty).scaleX(sx).scaleY(sy).rotation(0f).alpha(0.15f)
-                            .setDuration(dur).setInterpolator(DecelerateInterpolator(1.7f))
+                            .setDuration(dur).setInterpolator(DecelerateInterpolator(1.6f))
                             .withEndAction {
                                 ov.isVisible = false; ov.alpha = 1f; ov.translationX = 0f; ov.translationY = 0f
                                 ov.scaleX = 1f; ov.scaleY = 1f; ov.rotation = 0f; ov.rotationX = 0f; ov.rotationY = 0f
@@ -3275,9 +3346,9 @@ class MainActivity : AppCompatActivity() {
                         ov.animate().cancel()
                         ov.animate().translationX(prefs.openTranslateX.toFloat()).translationY(prefs.openTranslateY.toFloat())
                             .scaleX(1f).scaleY(1f).rotation(0f).rotationX(0f).rotationY(0f).alpha(1f)
-                            .setDuration(240).setInterpolator(DecelerateInterpolator(1.5f))
+                            .setDuration(220).setInterpolator(DecelerateInterpolator(1.5f))
                             .withEndAction {
-                                if (openAnimating) { openAnimating = false; pendingOpenEnd?.invoke(); pendingOpenEnd = null }
+                                if (openAnimating) { openAnimating = false; ov.isClickable = false; pendingOpenEnd?.invoke(); pendingOpenEnd = null }
                             }.start()
                     }
                     true
@@ -3336,6 +3407,10 @@ class MainActivity : AppCompatActivity() {
         if (prefs.touchFxEnabled && ev.actionMasked == MotionEvent.ACTION_DOWN) {
             touchFxView?.isVisible = true
             touchFxView?.addTouch(ev.rawX, ev.rawY, prefs.touchFxStyle, prefs.touchFxEnd, prefs.touchFxSize, prefs.touchFxSpeed)
+        }
+        // While opening overlay is being dragged/animated, don't let page swipe or global gestures steal touches.
+        if (openGestureDragging || (openAnimating && animationOverlay.isVisible)) {
+            return super.dispatchTouchEvent(ev)
         }
         handlePageDrag(ev)
         if (::globalDetector.isInitialized) globalDetector.onTouchEvent(ev)
