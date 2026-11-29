@@ -1430,12 +1430,18 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView?>(R.id.shatterStrengthLabel)?.text = "Сила отскока/распада иконок: ${prefs.shatterStrength}%"
         findViewById<SwitchMaterial?>(R.id.hyperosThemeSwitch)?.apply { isChecked = prefs.hyperosTheme; setOnCheckedChangeListener { _, c -> prefs.hyperosTheme = c } }
         findViewById<SwitchMaterial?>(R.id.devNewMenuSwitch)?.apply { isChecked = prefs.devNewMenu; setOnCheckedChangeListener { _, c -> prefs.devNewMenu = c } }
-        findViewById<SwitchMaterial?>(R.id.gestureNavSwitch)?.apply { isChecked = prefs.gestureNav; setOnCheckedChangeListener { _, c -> prefs.gestureNav = c } }
+        findViewById<SwitchMaterial?>(R.id.gestureNavSwitch)?.apply { isChecked = prefs.gestureNav; setOnCheckedChangeListener { _, c -> prefs.gestureNav = c; applyScreenInsets() } }
         fun updRecentsStyle() { findViewById<Button?>(R.id.recentsStyleBtn)?.text = "Стиль недавних: " + when(prefs.recentsStyle){ "horizontal"->"горизонтальный"; "stack"->"штабелирование"; else->"вертикальный" } }
         updRecentsStyle()
         findViewById<Button?>(R.id.recentsStyleBtn)?.setOnClickListener {
             val styles = listOf("vertical" to "Вертикальный", "horizontal" to "Горизонтальный", "stack" to "Штабелирование")
             AlertDialog.Builder(this).setTitle("Стиль недавних").setItems(styles.map{it.second}.toTypedArray()) { _, w -> prefs.recentsStyle = styles[w].first; updRecentsStyle() }.show()
+        }
+        findViewById<Button?>(R.id.gestureOverlayPermBtn)?.setOnClickListener {
+            try { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+        }
+        findViewById<Button?>(R.id.gestureBatteryBtn)?.setOnClickListener {
+            try { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Exception) {}
         }
         updateDrawerStyleLabel()
         findViewById<Button>(R.id.drawerStyleBtn).setOnClickListener { showDrawerStylePicker() }
@@ -1670,6 +1676,11 @@ class MainActivity : AppCompatActivity() {
             bar(findViewById(R.id.insetBarBottom), b, true)
             bar(findViewById(R.id.insetBarLeft), l, false)
             bar(findViewById(R.id.insetBarRight), r, false)
+            findViewById<View?>(R.id.gestureBar)?.let { gb ->
+                gb.isVisible = prefs.gestureNav
+                val lp = gb.layoutParams as? FrameLayout.LayoutParams
+                if (lp != null) { lp.bottomMargin = b + (8 * d).toInt(); gb.layoutParams = lp }
+            }
             // Apply same aspect-ratio insets to settings and overlays
             fun applyInsetMargins(v: View?) {
                 val lp = v?.layoutParams as? FrameLayout.LayoutParams ?: return
@@ -3155,12 +3166,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.67-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.68-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • HyperOS 4 разблокировка: ряды по очереди, масштаб настраивается, док-бар с отскоком.
-                • Параллельные анимации: новые окна перекрывают предыдущие close-overlay.
-                • Меню рабочего стола: старое круговое по умолчанию, новое — в режиме разработчика.
-                • MVP недавних: оверлей недавних, очистка, стили (верт./гор./штаб.), жест свайп вверх снизу (включается в настройках).
+                • Недавние: исправлены стили — горизонтальный, вертикальный, штабелирование (карточки друг на друге).
+                • Жестовая навигация: добавлена полоска жестов с учётом соотношения сторон/отступов; быстрый свайп меньше открывает недавние.
+                • Настройки жестов: кнопки разрешения поверх других окон и фон без ограничений.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3188,7 +3198,7 @@ class MainActivity : AppCompatActivity() {
                 if (abs(dy) > abs(dx) && dy < -120 && abs(velocityY) > 200) {
                     if (!appDrawer.isVisible && !settingsOverlay.isVisible) {
                         if (prefs.gestureNav && e1.y > root.height - 160 * resources.displayMetrics.density) {
-                            showRecents(); return true
+                            if (abs(velocityY) < 5500) { showRecents(); return true }
                         }
                         val iosMode = (prefs.drawerStyle == "ios" || prefs.drawerLayout == "ios")
                         if (iosMode && prefs.iosLibraryOpenMode == "swipe_up") { openDrawer(); return true }
@@ -4148,36 +4158,70 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderRecents() {
-        val container = findViewById<LinearLayout?>(R.id.recentsContainer) ?: return
-        container.removeAllViews()
+        val hScroll = findViewById<View?>(R.id.recentsHScroll)
+        val vScroll = findViewById<View?>(R.id.recentsVScroll)
+        val stack = findViewById<FrameLayout?>(R.id.recentsStackContainer)
+        val cH = findViewById<LinearLayout?>(R.id.recentsContainerH)
+        val cV = findViewById<LinearLayout?>(R.id.recentsContainerV)
+        cH?.removeAllViews(); cV?.removeAllViews(); stack?.removeAllViews()
         val style = prefs.recentsStyle
-        container.orientation = if (style == "horizontal") LinearLayout.HORIZONTAL else LinearLayout.HORIZONTAL
+        hScroll?.isVisible = style == "horizontal"
+        vScroll?.isVisible = style == "vertical"
+        stack?.isVisible = style == "stack"
         val keys = recentApps.toList()
         val d = resources.displayMetrics.density
-        keys.forEach { key ->
-            val app = findApp(key) ?: return@forEach
+        fun makeCard(app: AppEntry, key: String, w: Int, h: Int): View {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = android.view.Gravity.CENTER
                 setPadding((12*d).toInt(), (12*d).toInt(), (12*d).toInt(), (12*d).toInt())
-                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 20f*d; setColor(0x44222222) }
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 24f*d; setColor(0x55333333); setStroke((1*d).toInt(), 0x55FFFFFF) }
             }
-            val icon = ImageView(this).apply {
-                setImageDrawable(app.icon)
-                layoutParams = LinearLayout.LayoutParams((72*d).toInt(), (72*d).toInt())
-            }
-            val label = TextView(this).apply { text = app.label; setTextColor(Color.WHITE); textSize = 12f; gravity = android.view.Gravity.CENTER }
-            card.addView(icon)
-            card.addView(label)
-            val lp = LinearLayout.LayoutParams((140*d).toInt(), (220*d).toInt())
-            lp.marginEnd = (12*d).toInt()
-            card.layoutParams = lp
+            val icon = ImageView(this).apply { setImageDrawable(app.icon); layoutParams = LinearLayout.LayoutParams((72*d).toInt(), (72*d).toInt()) }
+            val label = TextView(this).apply { text = app.label; setTextColor(Color.WHITE); textSize = 13f; gravity = android.view.Gravity.CENTER; maxLines = 1 }
+            card.addView(icon); card.addView(label)
+            card.layoutParams = FrameLayout.LayoutParams(w, h)
             card.setOnClickListener { hideRecents(); launchApp(app, icon, fromDrawer = false) }
             card.setOnLongClickListener { recentApps.remove(key); renderRecents(); true }
-            container.addView(card)
+            return card
         }
         if (keys.isEmpty()) {
-            container.addView(TextView(this).apply { text = "Нет недавних приложений"; setTextColor(0xCCFFFFFF.toInt()); textSize = 16f; setPadding((16*d).toInt(),(16*d).toInt(),(16*d).toInt(),(16*d).toInt()) })
+            val tv = TextView(this).apply { text = "Нет недавних приложений"; setTextColor(0xCCFFFFFF.toInt()); textSize = 16f; gravity = android.view.Gravity.CENTER }
+            when (style) { "vertical" -> cV?.addView(tv); "stack" -> stack?.addView(tv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)); else -> cH?.addView(tv) }
+            return
+        }
+        when (style) {
+            "vertical" -> {
+                keys.forEach { key ->
+                    val app = findApp(key) ?: return@forEach
+                    val v = makeCard(app, key, FrameLayout.LayoutParams.MATCH_PARENT, (180*d).toInt())
+                    (v.layoutParams as FrameLayout.LayoutParams).bottomMargin = (12*d).toInt()
+                    val wrap = FrameLayout(this).apply { addView(v); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT) }
+                    cV?.addView(wrap)
+                }
+            }
+            "stack" -> {
+                val cardW = (root.width.coerceAtLeast((300*d).toInt())) - (64*d).toInt()
+                val cardH = (260*d).toInt()
+                keys.take(8).forEachIndexed { i, key ->
+                    val app = findApp(key) ?: return@forEachIndexed
+                    val v = makeCard(app, key, cardW.coerceAtLeast((200*d).toInt()), cardH)
+                    val lp = v.layoutParams as FrameLayout.LayoutParams
+                    lp.gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+                    lp.topMargin = (24*d + i * 28*d).toInt()
+                    v.translationZ = (20 - i).toFloat()
+                    stack?.addView(v, lp)
+                }
+            }
+            else -> {
+                keys.forEach { key ->
+                    val app = findApp(key) ?: return@forEach
+                    val v = makeCard(app, key, (150*d).toInt(), (240*d).toInt())
+                    val lp = v.layoutParams as FrameLayout.LayoutParams
+                    val wrap = FrameLayout(this).apply { addView(v); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT).apply { marginEnd = (12*d).toInt() } }
+                    cH?.addView(wrap)
+                }
+            }
         }
     }
 
