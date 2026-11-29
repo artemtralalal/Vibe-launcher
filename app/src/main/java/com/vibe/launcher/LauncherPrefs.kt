@@ -521,6 +521,24 @@ class LauncherPrefs(context: Context) {
     var gestureBarWidthDp: Int
         get() = prefs.getInt("gesture_bar_width_dp", 140)
         set(v) = prefs.edit().putInt("gesture_bar_width_dp", v.coerceIn(60, 260)).apply()
+    var gestureBarOffsetX: Int
+        get() = prefs.getInt("gesture_bar_offset_x", 0)
+        set(v) = prefs.edit().putInt("gesture_bar_offset_x", v.coerceIn(-200, 200)).apply()
+    var gestureBarOffsetY: Int
+        get() = prefs.getInt("gesture_bar_offset_y", 0)
+        set(v) = prefs.edit().putInt("gesture_bar_offset_y", v.coerceIn(-120, 120)).apply()
+    var sidebarEnabled: Boolean
+        get() = prefs.getBoolean("sidebar_enabled", false)
+        set(v) = prefs.edit().putBoolean("sidebar_enabled", v).apply()
+    var sidebarSide: String
+        get() = prefs.getString("sidebar_side", "left") ?: "left" // left|right
+        set(v) = prefs.edit().putString("sidebar_side", v).apply()
+    var sidebarApps: String
+        get() = prefs.getString("sidebar_apps", "") ?: ""
+        set(v) = prefs.edit().putString("sidebar_apps", v).apply()
+    var gestureRecentSlots: String
+        get() = prefs.getString("gesture_recent_slots", "") ?: ""
+        set(v) = prefs.edit().putString("gesture_recent_slots", v).apply()
 
     fun getCloseAnim(key: String): String = prefs.getString("close_anim_$key", "") ?: ""
     fun setCloseAnim(key: String, value: String) { prefs.edit().putString("close_anim_$key", value).apply() }
