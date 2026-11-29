@@ -340,6 +340,7 @@
 
     <View android:id="@+id/insetBarTop" android:layout_width="match_parent" android:layout_height="0dp" android:layout_gravity="top" android:background="#FF000000" android:visibility="gone"/>
     <View android:id="@+id/insetBarBottom" android:layout_width="match_parent" android:layout_height="0dp" android:layout_gravity="bottom" android:background="#FF000000" android:visibility="gone"/>
+    <View android:id="@+id/gestureBar" android:layout_width="120dp" android:layout_height="5dp" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="8dp" android:background="@drawable/bg_search_capsule" android:alpha="0.85" android:visibility="gone"/>
     <View android:id="@+id/insetBarLeft" android:layout_width="0dp" android:layout_height="match_parent" android:layout_gravity="start" android:background="#FF000000" android:visibility="gone"/>
     <View android:id="@+id/insetBarRight" android:layout_width="0dp" android:layout_height="match_parent" android:layout_gravity="end" android:background="#FF000000" android:visibility="gone"/>
 
@@ -552,6 +553,8 @@
                         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/devNewMenuSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Новое меню рабочего стола (для разработчиков)" android:textColor="@color/white"/>
                         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/gestureNavSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Жестовая навигация (свайп вверх = недавние)" android:textColor="@color/white"/>
                         <Button android:id="@+id/recentsStyleBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Стиль недавних: вертикальный"/>
+                        <Button android:id="@+id/gestureOverlayPermBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Разрешение: поверх других окон (для жестов)"/>
+                        <Button android:id="@+id/gestureBatteryBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Фон без ограничений (для жестов)"/>
                         <LinearLayout android:id="@+id/animStudioBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:background="@drawable/bg_anim_grid" android:padding="10dp">
                             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Прилёт и улёт иконок" android:textColor="@color/white" android:textStyle="bold" android:textSize="22sp"/>
                             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Редактор перспективы, точек нажатия, углов и траектории" android:textColor="#CCFFFFFF" android:textSize="12sp" android:layout_marginBottom="8dp"/>
@@ -1157,9 +1160,15 @@
             android:orientation="vertical"
             android:padding="16dp">
             <TextView android:id="@+id/recentsTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Недавние" android:textColor="@color/white" android:textSize="20sp" android:textStyle="bold" android:padding="8dp"/>
-            <HorizontalScrollView android:id="@+id/recentsHScroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
-                <LinearLayout android:id="@+id/recentsContainer" android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:padding="8dp"/>
-            </HorizontalScrollView>
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                <HorizontalScrollView android:id="@+id/recentsHScroll" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+                    <LinearLayout android:id="@+id/recentsContainerH" android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:padding="8dp"/>
+                </HorizontalScrollView>
+                <ScrollView android:id="@+id/recentsVScroll" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:fillViewport="true">
+                    <LinearLayout android:id="@+id/recentsContainerV" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal" android:padding="8dp"/>
+                </ScrollView>
+                <FrameLayout android:id="@+id/recentsStackContainer" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone"/>
+            </FrameLayout>
             <Button android:id="@+id/recentsClearBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Очистить всё"/>
         </LinearLayout>
     </FrameLayout>
