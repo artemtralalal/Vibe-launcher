@@ -519,8 +519,8 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getInt("gesture_bar_height_dp", 5)
         set(v) = prefs.edit().putInt("gesture_bar_height_dp", v.coerceIn(2, 16)).apply()
     var gestureBarWidthDp: Int
-        get() = prefs.getInt("gesture_bar_width_dp", 108)
-        set(v) = prefs.edit().putInt("gesture_bar_width_dp", v.coerceIn(60, 220)).apply()
+        get() = prefs.getInt("gesture_bar_width_dp", 140)
+        set(v) = prefs.edit().putInt("gesture_bar_width_dp", v.coerceIn(60, 260)).apply()
 
     fun getCloseAnim(key: String): String = prefs.getString("close_anim_$key", "") ?: ""
     fun setCloseAnim(key: String, value: String) { prefs.edit().putString("close_anim_$key", value).apply() }
