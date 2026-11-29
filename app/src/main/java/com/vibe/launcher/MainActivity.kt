@@ -232,6 +232,7 @@ class MainActivity : AppCompatActivity() {
     private var openAnimating = false
     private var cameraGeniePending = false
     private var closeAnimator: android.animation.ValueAnimator? = null
+    private val activeCloseAnims = mutableListOf<View>()
     private var closeTargetView: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -5302,9 +5303,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun playOpenAnimation(fromDrawer: Boolean, bounds: IntArray, color: Int, onEnd: () -> Unit) {
         openAnimating = true
-        closeAnimator?.cancel(); closeAnimator = null
-        closeTargetView?.alpha = 1f; closeTargetView = null
-        lastLaunchKey?.let { findIconViewByKey(it)?.alpha = 1f }
+        // Don't cancel parallel close animations - let them finish.
         applyBlur(true)
         scaleHomeForOpen(true)
         animateDock(false)
@@ -5459,28 +5458,49 @@ class MainActivity : AppCompatActivity() {
 
     private fun playCloseAnimation() {
         val bounds = lastLaunchBounds ?: run { clearBlur(); scaleHomeForOpen(false); openAnimating = false; closeTargetView?.alpha = 1f; closeTargetView = null; return }
-        val overlay = animationOverlay
+        val src = animationOverlay
         val wasOpenAnimating = openAnimating
         openAnimating = false
-        closeAnimator?.cancel()
-        closeAnimator = null
         closeTargetView?.alpha = 1f
         clearBlur()
-        expandOverlayToFullscreen()
-        overlay.bringToFront()
         animateDock(true)
+
+        // Create an independent overlay for this close animation so multiple closes can run in parallel.
+        val overlay = View(this)
+        val parent = src.parent as? FrameLayout ?: root
+        val lp = (src.layoutParams as? FrameLayout.LayoutParams)?.let { FrameLayout.LayoutParams(it) }
+            ?: FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        overlay.layoutParams = lp
+        overlay.background = src.background
+        overlay.alpha = src.alpha
+        overlay.scaleX = src.scaleX; overlay.scaleY = src.scaleY
+        overlay.translationX = src.translationX; overlay.translationY = src.translationY
+        overlay.rotation = src.rotation; overlay.rotationX = src.rotationX; overlay.rotationY = src.rotationY
+        overlay.pivotX = src.pivotX; overlay.pivotY = src.pivotY
+        overlay.cameraDistance = src.cameraDistance
+        overlay.clipToOutline = src.clipToOutline
+        overlay.outlineProvider = src.outlineProvider
+        overlay.elevation = src.elevation
+        overlay.isVisible = true
+        parent.addView(overlay)
+        overlay.bringToFront()
+        activeCloseAnims.add(overlay)
+
+        // Reset shared overlay for future open animations.
+        src.animate().cancel()
+        src.isVisible = false
+        src.alpha = 1f; src.translationX = 0f; src.translationY = 0f
+        src.scaleX = 1f; src.scaleY = 1f; src.rotation = 0f; src.rotationX = 0f; src.rotationY = 0f
+        src.clipToOutline = false; src.outlineProvider = ViewOutlineProvider.BACKGROUND
+
         if (!prefs.flagshipAnimations || prefs.powerSaving) {
             overlay.animate().cancel()
-            overlay.isVisible = true
-            overlay.alpha = 1f
-            overlay.translationX = 0f; overlay.translationY = 0f
-            overlay.scaleX = 1f; overlay.scaleY = 1f
-            overlay.rotationX = 0f; overlay.rotationY = 0f
             scaleHomeForOpen(false, 420)
             overlay.animate().alpha(0.08f).scaleX(0.28f).scaleY(0.28f)
                 .setDuration(420).setInterpolator(DecelerateInterpolator(1.5f))
                 .withEndAction {
-                    overlay.isVisible = false; overlay.alpha = 1f; overlay.translationY = 0f; overlay.translationX = 0f; overlay.scaleX = 1f; overlay.scaleY = 1f; overlay.clipToOutline = false; overlay.outlineProvider = ViewOutlineProvider.BACKGROUND
+                    activeCloseAnims.remove(overlay)
+                    try { parent.removeView(overlay) } catch (_: Exception) {}
                 }.start()
             return
         }
@@ -5500,7 +5520,7 @@ class MainActivity : AppCompatActivity() {
         val sY = (endH / screenH).coerceAtLeast(0.08f)
 
         val targetView = lastLaunchKey?.let { findIconViewByKey(it) }
-        closeTargetView = targetView
+        val closingKey = lastLaunchKey
         if (targetView != null && appDrawer.isVisible) {
             appDrawer.animate().cancel()
             appDrawer.animate().alpha(0f).setDuration(120).withEndAction {
@@ -5510,30 +5530,26 @@ class MainActivity : AppCompatActivity() {
             }.start()
         }
         if (targetView == null) {
-            closeTargetView = null
             overlay.animate().cancel()
-            overlay.isVisible = true
-            overlay.translationX = 0f; overlay.translationY = 0f
             scaleHomeForOpen(false, 420)
             overlay.animate().alpha(0.08f).scaleX(0.28f).scaleY(0.28f)
                 .setDuration(420).setInterpolator(DecelerateInterpolator(1.5f))
                 .withEndAction {
-                    overlay.isVisible = false; overlay.alpha = 1f; overlay.translationY = 0f; overlay.translationX = 0f; overlay.scaleX = 1f; overlay.scaleY = 1f; overlay.clipToOutline = false; overlay.outlineProvider = ViewOutlineProvider.BACKGROUND; overlay.rotationX = 0f; overlay.rotationY = 0f
+                    activeCloseAnims.remove(overlay)
+                    try { parent.removeView(overlay) } catch (_: Exception) {}
                 }.start()
             return
         }
-        targetView?.alpha = 0f
+        targetView.alpha = 0f
 
         overlay.animate().cancel()
         overlay.isVisible = true
         if (!wasOpenAnimating) {
             overlay.alpha = 1f
-            overlay.scaleX = 1f
-            overlay.scaleY = 1f
-            overlay.translationX = 0f
-            overlay.translationY = 0f
+            overlay.scaleX = 1f; overlay.scaleY = 1f
+            overlay.translationX = 0f; overlay.translationY = 0f
         }
-        val app = lastLaunchKey?.let { findApp(it) }
+        val app = closingKey?.let { findApp(it) }
         val closeBg = if (app != null) {
             val icon = app.icon.constantState?.newDrawable()?.mutate() ?: app.icon
             val bg = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.RECTANGLE; cornerRadius = prefs.windowCornerRadius.coerceIn(0, 60) * resources.displayMetrics.density; setColor(lastLaunchColor) }
@@ -5544,9 +5560,7 @@ class MainActivity : AppCompatActivity() {
         overlay.clipToOutline = true
         val startRadius = prefs.windowCornerRadius.coerceIn(0, 60) * resources.displayMetrics.density
         overlay.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, startRadius)
-            }
+            override fun getOutline(view: View, outline: Outline) { outline.setRoundRect(0, 0, view.width, view.height, startRadius) }
         }
         overlay.invalidateOutline()
         val newClose = prefs.newCloseAnim
@@ -5571,7 +5585,7 @@ class MainActivity : AppCompatActivity() {
         val arcH = prefs.closeArcHeight.coerceIn(0f, 900f) * (if (newClose) (0.25f + 1.25f * sFactor) else 1f)
         val tilt = (prefs.tiltAnimation && !prefs.powerSaving) || newClose
         val ti = prefs.tiltIntensity.coerceIn(0, 100) / 50f * (if (newClose) (0.5f + 1.2f * sFactor) else 1f)
-        val fromDock = dockApps.any { it?.key == lastLaunchKey }
+        val fromDock = dockApps.any { it?.key == closingKey }
         val dockTilt = newClose && fromDock
         val dockRotX = if (dockTilt) -(14f + 12f * sFactor) else 0f
         val dockRotY = if (dockTilt) ((startTX - tX) / screenW.coerceAtLeast(1f) * 18f).coerceIn(-10f, 10f) else 0f
@@ -5595,27 +5609,15 @@ class MainActivity : AppCompatActivity() {
         val midTY = startTY + (tY - startTY) * (if (newClose) (0.25f - 0.10f * sFactor) else 0.35f) - arcH + studioOy
         val midSX = (startSX + (sX - startSX) * 0.45f) * studioWin[3].coerceIn(0.5f,1.5f)
         val midSY = (startSY + (sY - startSY) * 0.45f) * studioWin[3].coerceIn(0.5f,1.5f)
+        val smoothEnd = android.view.animation.PathInterpolator(0.15f, 0.85f, 0.25f, 1f)
 
         fun finishClose(arriveRotX: Float = 0f, arriveRotY: Float = 0f, arriveRz: Float = 0f) {
-            overlay.isVisible = false
-            overlay.alpha = 1f
-            overlay.scaleX = 1f
-            overlay.scaleY = 1f
-            overlay.translationX = 0f
-            overlay.translationY = 0f
-            overlay.rotationX = 0f
-            overlay.rotationY = 0f
-            overlay.rotation = 0f
-            overlay.pivotX = screenW / 2f
-            overlay.pivotY = screenH / 2f
-            overlay.clipToOutline = false
-            overlay.outlineProvider = ViewOutlineProvider.BACKGROUND
-            clearBlur()
-            val target = closeTargetView
-            closeTargetView = null
-            bounceTargetIcon(lastLaunchKey, arriveRotX, arriveRotY, arriveRz)
-            if (target != null && target.alpha == 0f) target.alpha = 1f
-            val reopenFolder = lastLaunchKey?.takeIf { isFolderKey(it) }?.let { folderIdFromKey(it) }
+            activeCloseAnims.remove(overlay)
+            try { parent.removeView(overlay) } catch (_: Exception) {}
+            if (activeCloseAnims.isEmpty()) clearBlur()
+            bounceTargetIcon(closingKey, arriveRotX, arriveRotY, arriveRz)
+            if (targetView.alpha == 0f) targetView.alpha = 1f
+            val reopenFolder = closingKey?.takeIf { isFolderKey(it) }?.let { folderIdFromKey(it) }
             if (reopenFolder != null) root.postDelayed({ try { if (!settingsOverlay.isVisible && !appDrawer.isVisible) openFolder(reopenFolder) } catch (_: Exception) {} }, 450)
         }
 
@@ -5652,14 +5654,14 @@ class MainActivity : AppCompatActivity() {
 
         overlay.animate().cancel()
         if (prefs.animPreset == "genie") {
-            overlay.pivotX = overlay.width / 2f
-            overlay.pivotY = overlay.height / 2f
+            overlay.pivotX = overlay.width.coerceAtLeast(1) / 2f
+            overlay.pivotY = overlay.height.coerceAtLeast(1) / 2f
             val gDur = dur.coerceAtLeast(260L)
             overlay.animate()
                 .translationX(tX).translationY(tY * 0.55f)
                 .scaleX(((1f + sX) / 2f)).scaleY(((1f + sY) / 2f))
                 .setDuration((gDur * 0.45f).toLong())
-                .setInterpolator(DecelerateInterpolator(1.6f))
+                .setInterpolator(DecelerateInterpolator(1.4f))
                 .withEndAction {
                     morphToIcon()
                     overlay.animate().cancel()
@@ -5668,7 +5670,7 @@ class MainActivity : AppCompatActivity() {
                         .scaleX(sX).scaleY(sY)
                         .rotationX(0f).rotationY(0f)
                         .setDuration((gDur * 0.55f).toLong())
-                        .setInterpolator(DecelerateInterpolator(2.2f))
+                        .setInterpolator(smoothEnd)
                         .withEndAction { finishClose() }
                         .start()
                 }.start()
@@ -5680,7 +5682,7 @@ class MainActivity : AppCompatActivity() {
                 .rotationY((if (dockTilt) dockRotY else if (tilt) 10f * ti else 0f) + studioWin[1])
                 .rotation((if (tilt && !dockTilt) 3f * ti else 0f) + studioWin[2])
                 .setDuration(upDur)
-                .setInterpolator(DecelerateInterpolator(1.2f))
+                .setInterpolator(DecelerateInterpolator(1.1f))
                 .withEndAction {
                     morphToIcon()
                     overlay.animate().cancel()
@@ -5690,14 +5692,12 @@ class MainActivity : AppCompatActivity() {
                         .rotationX(arriveRotX).rotationY(arriveRotY)
                         .rotation(studioWin[2] * 0.55f)
                         .setDuration(downDur)
-                        .setInterpolator(DecelerateInterpolator(1.8f))
+                        .setInterpolator(smoothEnd)
                         .withEndAction { finishClose(arriveRotX, arriveRotY, studioWin[2] * 0.55f) }
                         .start()
-                }
-                .start()
+                }.start()
         }
     }
-
     private fun bounceTargetIcon(key: String?, arriveRotX: Float = 0f, arriveRotY: Float = 0f, arriveRz: Float = 0f) {
         if (key == null) return
         val view = findIconViewByKey(key) ?: return
