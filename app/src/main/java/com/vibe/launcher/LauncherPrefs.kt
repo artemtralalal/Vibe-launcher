@@ -390,6 +390,15 @@ class LauncherPrefs(context: Context) {
     var aodEnabled: Boolean
         get() = prefs.getBoolean("aod_enabled", false)
         set(v) = prefs.edit().putBoolean("aod_enabled", v).apply()
+    var lockScreenEnabled: Boolean
+        get() = prefs.getBoolean("lock_screen_enabled", false)
+        set(v) = prefs.edit().putBoolean("lock_screen_enabled", v).apply()
+    var lockScreenSwipeUnlock: Boolean
+        get() = prefs.getBoolean("lock_swipe_unlock", true)
+        set(v) = prefs.edit().putBoolean("lock_swipe_unlock", v).apply()
+    var lockScreenShortcuts: Boolean
+        get() = prefs.getBoolean("lock_shortcuts", true)
+        set(v) = prefs.edit().putBoolean("lock_shortcuts", v).apply()
 
     var fullscreenMode: Boolean
         get() = prefs.getBoolean("fullscreen_mode", false)
@@ -477,6 +486,21 @@ class LauncherPrefs(context: Context) {
     var iosOldSpeed: Int
         get() = prefs.getInt("ios_old_speed", 100)
         set(v) = prefs.edit().putInt("ios_old_speed", v.coerceIn(40, 220)).apply()
+    var settingsGearSpin: Int
+        get() = prefs.getInt("settings_gear_spin", 100)
+        set(v) = prefs.edit().putInt("settings_gear_spin", v.coerceIn(0, 300)).apply()
+
+    var closeAnimIntensity: Int
+        get() = prefs.getInt("close_anim_intensity", 100)
+        set(v) = prefs.edit().putInt("close_anim_intensity", v.coerceIn(0, 300)).apply()
+
+    fun getCloseAnim(key: String): String = prefs.getString("close_anim_$key", "") ?: ""
+    fun setCloseAnim(key: String, value: String) { prefs.edit().putString("close_anim_$key", value).apply() }
+    fun getOpenAnim(key: String): String = prefs.getString("open_anim_$key", "") ?: ""
+    fun setOpenAnim(key: String, value: String) { prefs.edit().putString("open_anim_$key", value).apply() }
+    var settingsIconStyle: String
+        get() = prefs.getString("settings_icon_style", "default") ?: "default"
+        set(v) = prefs.edit().putString("settings_icon_style", v).apply()
 
     var layoutInitialized: Boolean
         get() = prefs.getBoolean("layout_initialized", false)
