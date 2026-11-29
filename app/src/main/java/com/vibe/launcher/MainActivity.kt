@@ -1461,7 +1461,8 @@ class MainActivity : AppCompatActivity() {
             })
         }
         findViewById<SeekBar?>(R.id.gestureBarWidthSeek)?.let { sb ->
-            sb.progress = (prefs.gestureBarWidthDp - 60).coerceIn(0, 160)
+            sb.max = 200
+            sb.progress = (prefs.gestureBarWidthDp - 60).coerceIn(0, 200)
             findViewById<TextView?>(R.id.gestureBarWidthLabel)?.text = "Ширина полоски: ${prefs.gestureBarWidthDp}dp"
             sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) { prefs.gestureBarWidthDp = p + 60; findViewById<TextView?>(R.id.gestureBarWidthLabel)?.text = "Ширина полоски: ${prefs.gestureBarWidthDp}dp"; applyGestureBarAppearance(); updateGestureOverlayService() } }
@@ -1707,18 +1708,9 @@ class MainActivity : AppCompatActivity() {
             bar(findViewById(R.id.insetBarRight), r, false)
             findViewById<View?>(R.id.gestureBar)?.let { gb ->
                 gb.isVisible = prefs.gestureNav
+                applyGestureBarAppearance()
                 val lp = gb.layoutParams as? FrameLayout.LayoutParams
-                if (lp != null) {
-                    lp.width = (prefs.gestureBarWidthDp * d).toInt()
-                    lp.height = (prefs.gestureBarHeightDp * d).toInt()
-                    lp.bottomMargin = b + (8 * d).toInt()
-                    gb.layoutParams = lp
-                }
-                val bg = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = (prefs.gestureBarHeightDp * d) / 2f
-                    setColor(prefs.gestureBarColor)
-                }
-                gb.background = bg
+                if (lp != null) { lp.bottomMargin = b + (8 * d).toInt(); gb.layoutParams = lp }
             }
             // Apply same aspect-ratio insets to settings and overlays
             fun applyInsetMargins(v: View?) {
@@ -1738,16 +1730,20 @@ class MainActivity : AppCompatActivity() {
     private fun applyGestureBarAppearance() {
         findViewById<View?>(R.id.gestureBar)?.let { gb ->
             val d = resources.displayMetrics.density
+            val visualH = (prefs.gestureBarHeightDp * d).toInt().coerceAtLeast((2 * d).toInt())
+            val touchH = kotlin.math.max(visualH, (28 * d).toInt())
+            val insetV = ((touchH - visualH) / 2f).toInt().coerceAtLeast(0)
             val lp = gb.layoutParams as? FrameLayout.LayoutParams
             if (lp != null) {
                 lp.width = (prefs.gestureBarWidthDp * d).toInt()
-                lp.height = (prefs.gestureBarHeightDp * d).toInt()
+                lp.height = touchH
                 gb.layoutParams = lp
             }
-            gb.background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = (prefs.gestureBarHeightDp * d) / 2f
+            val pill = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = visualH / 2f
                 setColor(prefs.gestureBarColor)
             }
+            gb.background = android.graphics.drawable.InsetDrawable(pill, 0, insetV, 0, insetV)
         }
     }
 
@@ -3229,11 +3225,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.73-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.74-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Drag-to-move окна открытия: всегда следует за пальцем, можно тянуть в любую сторону и отпускать/фликом закрывать в иконку.
-                • Полоска жестов: настройки высоты/ширины/цвета, опция показа поверх других приложений через overlay-сервис.
-                • Исправлено перехватывание жестов page/global detector во время перетаскивания окна открытия.
+                • Окно открытия больше не исчезает в 0.15 alpha: при drag-закрытии оно доходит до иконки и передаёт её.
+                • Полоска жестов шире/с большей зоной касания; прямой свайп по полоске не блокирует drag окна открытия.
+                • Окно открытия всегда перехватываемо во время анимации (без перехвата page/global detector).
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3252,6 +3248,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupGestures() {
         findViewById<View?>(R.id.gestureBar)?.setOnTouchListener { v, ev ->
+            if (openAnimating || openGestureDragging) return@setOnTouchListener false
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { v.tag = ev.rawY; true }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -3331,7 +3328,7 @@ class MainActivity : AppCompatActivity() {
                         // physics-ish duration: faster fling = quicker close, but always dynamic
                         val dur = (280f - (vDist / 6000f).coerceIn(0f, 1f) * 120f).toLong().coerceIn(160L, 320L)
                         ov.animate().cancel()
-                        ov.animate().translationX(tx).translationY(ty).scaleX(sx).scaleY(sy).rotation(0f).alpha(0.15f)
+                        ov.animate().translationX(tx).translationY(ty).scaleX(sx).scaleY(sy).rotation(0f).alpha(1f)
                             .setDuration(dur).setInterpolator(DecelerateInterpolator(1.6f))
                             .withEndAction {
                                 ov.isVisible = false; ov.alpha = 1f; ov.translationX = 0f; ov.translationY = 0f
@@ -3339,7 +3336,7 @@ class MainActivity : AppCompatActivity() {
                                 ov.isClickable = false
                                 ov.clipToOutline = false; ov.outlineProvider = ViewOutlineProvider.BACKGROUND
                                 clearBlur(); scaleHomeForOpen(false); animateDock(true)
-                                lastLaunchKey?.let { k -> playIconCloseTemplate(k); findIconViewForKey(k)?.alpha = 1f }
+                                lastLaunchKey?.let { k -> findIconViewForKey(k)?.alpha = 1f }
                             }.start()
                     } else {
                         // return to open state; then complete launch
@@ -5575,6 +5572,8 @@ class MainActivity : AppCompatActivity() {
         overlay.invalidateOutline()
         overlay.isVisible = true
         overlay.isClickable = true
+        overlay.elevation = 100f
+        overlay.bringToFront()
         overlay.alpha = 0f
         overlay.scaleX = 0.2f; overlay.scaleY = 0.2f
         overlay.translationX = 0f; overlay.translationY = 0f
