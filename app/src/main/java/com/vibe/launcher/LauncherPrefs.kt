@@ -494,6 +494,13 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getInt("close_anim_intensity", 100)
         set(v) = prefs.edit().putInt("close_anim_intensity", v.coerceIn(0, 300)).apply()
 
+    var shatterStrength: Int
+        get() = prefs.getInt("shatter_strength", 100)
+        set(v) = prefs.edit().putInt("shatter_strength", v.coerceIn(0, 200)).apply()
+    var hyperosTheme: Boolean
+        get() = prefs.getBoolean("hyperos_theme", false)
+        set(v) = prefs.edit().putBoolean("hyperos_theme", v).apply()
+
     fun getCloseAnim(key: String): String = prefs.getString("close_anim_$key", "") ?: ""
     fun setCloseAnim(key: String, value: String) { prefs.edit().putString("close_anim_$key", value).apply() }
     fun getOpenAnim(key: String): String = prefs.getString("open_anim_$key", "") ?: ""
