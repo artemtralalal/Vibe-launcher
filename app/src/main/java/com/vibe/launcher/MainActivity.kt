@@ -267,6 +267,7 @@ class MainActivity : AppCompatActivity() {
         setupDrawer()
         setupDock()
         setupSettings()
+        applySettingsHyperStyle()
         setupGestures()
         setupHomeCustomize()
         setupBack()
@@ -1223,6 +1224,27 @@ class MainActivity : AppCompatActivity() {
         root.postDelayed(volumeHideRunnable!!, 2000)
     }
 
+    private fun applySettingsHyperStyle() {
+        try {
+            val accent = prefs.accentColor
+            fun styleView(v: View) {
+                if (v is SwitchMaterial) {
+                    val thumb = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFFFFFFFF.toInt(), 0xFFE0E0E0.toInt()))
+                    val track = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(accent, 0x66FFFFFF))
+                    v.thumbTintList = thumb
+                    v.trackTintList = track
+                } else if (v is SeekBar) {
+                    v.progressTintList = android.content.res.ColorStateList.valueOf(accent)
+                    v.thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+                    v.progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x55FFFFFF)
+                } else if (v is ViewGroup) {
+                    for (i in 0 until v.childCount) styleView(v.getChildAt(i))
+                }
+            }
+            styleView(settingsOverlay)
+        } catch (_: Exception) { }
+    }
+
     private fun setupSettings() {
         val allowFlagship = deviceSupportsFlagshipByDefault() || prefs.devMode
         flagshipSwitch.isVisible = allowFlagship
@@ -1396,7 +1418,7 @@ class MainActivity : AppCompatActivity() {
         bindSeek(findViewById(R.id.drawerDimSeek), prefs.drawerDim, 0, 100) { prefs.drawerDim = it }
         bindSeek(findViewById(R.id.drawerGridColsSeek), (prefs.drawerGridCols - 3).coerceIn(0,3), 0, 3) { prefs.drawerGridCols = it + 3; applyDrawerLayout() }
         bindSeek(findViewById(R.id.drawerFolderRadiusSeek), prefs.drawerFolderRadius, 0, 40) { prefs.drawerFolderRadius = it }
-        findViewById<Button?>(R.id.drawerMoveFoldersBtn)?.setOnClickListener { settingsOverlay.isVisible = false; openDrawer(); android.widget.Toast.makeText(this, "Режим перемещения: зажмите папку/иконку в меню", android.widget.Toast.LENGTH_SHORT).show() }
+        findViewById<Button?>(R.id.drawerMoveFoldersBtn)?.setOnClickListener { closeSettingsOverlay(); openDrawer(); android.widget.Toast.makeText(this, "Режим перемещения: зажмите папку/иконку в меню", android.widget.Toast.LENGTH_SHORT).show() }
         findViewById<SwitchMaterial>(R.id.desktopModeSwitch).apply { isChecked = prefs.desktopMode; setOnCheckedChangeListener { _, c -> prefs.desktopMode = c; updateLandDockLabel(); applyOrientationLayout(); renderDock(); renderCurrentPage() } }
         updateLandDockLabel()
         findViewById<Button>(R.id.landDockBtn).setOnClickListener { showLandDockPicker() }
@@ -1529,7 +1551,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.quickSettings).setOnClickListener { quickPanel.isVisible = false; showSettingsMain(); settingsOverlay.isVisible = true }
         findViewById<View>(R.id.quickIcons).setOnClickListener { quickPanel.isVisible = false; showIconShapePicker() }
         findViewById<View>(R.id.quickWidgets).setOnClickListener { quickPanel.isVisible = false; requestAddWidget() }
-        settingsOverlay.setOnClickListener { settingsOverlay.isVisible = false }
+        settingsOverlay.setOnClickListener { closeSettingsOverlay() }
         findViewById<View>(R.id.settingsMain).setOnClickListener { }
         findViewById<View>(R.id.settingsDetail).setOnClickListener { }
     }
@@ -2765,13 +2787,23 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var globalDetector: GestureDetector
 
+    private fun effectiveCornerRadii(): FloatArray {
+        val tl = prefs.iconRadiusTL; val tr = prefs.iconRadiusTR
+        val bl = prefs.iconRadiusBL; val br = prefs.iconRadiusBR
+        val d = resources.displayMetrics.density
+        val maxR = 28f * d
+        fun r(v: Int): Float = if (v < 0) (prefs.iconRadius / 100f * maxR) else (v / 100f * maxR)
+        val rtl = r(tl); val rtr = r(tr); val rbr = r(br); val rbl = r(bl)
+        return floatArrayOf(rtl, rtl, rtr, rtr, rbr, rbr, rbl, rbl)
+    }
+
     private fun updateCornerPreview() {
         try {
             val preview = findViewById<ImageView>(R.id.cornerPreviewIcon)
             val icon = packageManager.getApplicationIcon(packageName)
             preview.setImageDrawable(icon)
-            AppGridAdapter.applyShape(preview, prefs.iconShape, currentCornerRadii())
-            preview.invalidate()
+            AppGridAdapter.applyShape(preview, "custom", effectiveCornerRadii())
+            preview.post { preview.invalidateOutline(); preview.invalidate() }
         } catch (_: Exception) { }
     }
 
@@ -2849,6 +2881,17 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.catRowAbout).setOnClickListener { showSettingsCategory("about") }
     }
 
+    private fun closeSettingsOverlay() {
+        val intensity = 1f
+        try {
+            val btn = findViewById<View?>(R.id.settingsButton)
+            btn?.animate()?.cancel()
+            btn?.rotation = 0f
+            btn?.animate()?.rotationBy(360f * intensity)?.setDuration(520)?.setInterpolator(DecelerateInterpolator(2f))?.withEndAction { btn.rotation = 0f }?.start()
+        } catch (_: Exception) {}
+        settingsOverlay.isVisible = false
+    }
+
     private fun showSettingsMain() {
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val main = findViewById<View>(R.id.settingsMain)
@@ -2907,12 +2950,13 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка проверена: 1.62-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка проверена: 1.63-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Новые анимации разблокировки: iPhone (старая iOS) — ряды прилетают сверху вниз с масштабом; iPhone (iOS 26) — иконки прилетают слева/справа/снизу.
-                • Исправлен drag-and-drop иконок на рабочем столе.
-                • При установке приложения добавляется только оно, без массового добавления всех иконок.
-                • iOS-библиотека открывается с последней страницы, даже если страница одна.
+                • Исправлен случайный тап по иконке при перелистывании страниц рабочего стола.
+                • Превью углов иконок в настройках теперь меняется при настройке радиусов.
+                • Переключатели/ползунки в настройках стилизованы ближе к HyperOS/iOS (зелёный/серый).
+                • При закрытии настроек кнопка настроек делает анимацию вращения.
+                • iPhone (старая iOS): дефолт 300% для верхних 3 рядов + ползунки тонкой настройки.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -2967,6 +3011,10 @@ class MainActivity : AppCompatActivity() {
         }
         handlePageDrag(ev)
         if (::globalDetector.isInitialized) globalDetector.onTouchEvent(ev)
+        if (pageDragDidSnap && (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL)) {
+            pageDragDidSnap = false
+            return true
+        }
         return super.dispatchTouchEvent(ev)
     }
 
@@ -3010,7 +3058,10 @@ class MainActivity : AppCompatActivity() {
                 val dy = ev.y - pageDragStartY
                 if (!pageDragActive) {
                     if (abs(dx) > 24 * resources.displayMetrics.density && abs(dx) > abs(dy) * 1.2f) {
-                        if (!isPointOnAppIcon(ev.rawX - dx, ev.rawY - dy)) pageDragActive = true
+                        if (!isPointOnAppIcon(ev.rawX - dx, ev.rawY - dy)) {
+                            pageDragActive = true
+                            gridRecycler.cancelLongPress()
+                        }
                     }
                 }
                 if (pageDragActive) {
@@ -3096,7 +3147,7 @@ class MainActivity : AppCompatActivity() {
                     findViewById<View>(R.id.aboutOverlay).isVisible -> findViewById<View>(R.id.aboutOverlay).isVisible = false
                     settingsOverlay.isVisible -> {
                         val detail = findViewById<View>(R.id.settingsDetail)
-                        if (detail.isVisible) showSettingsMain() else settingsOverlay.isVisible = false
+                        if (detail.isVisible) showSettingsMain() else closeSettingsOverlay()
                     }
                     findViewById<View?>(R.id.homeCustomizeOverlay)?.isVisible == true -> hideHomeCustomize()
                     quickPanel.isVisible -> quickPanel.isVisible = false
