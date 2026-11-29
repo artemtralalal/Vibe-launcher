@@ -3225,11 +3225,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.74-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.75-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Окно открытия больше не исчезает в 0.15 alpha: при drag-закрытии оно доходит до иконки и передаёт её.
-                • Полоска жестов шире/с большей зоной касания; прямой свайп по полоске не блокирует drag окна открытия.
-                • Окно открытия всегда перехватываемо во время анимации (без перехвата page/global detector).
+                • Drag-закрытие: окно морфится в иконку и отдаёт её с отскоком в точке возврата.
+                • Порог закрытия увеличен, чтобы случайный быстрый свайп не закрывал окно открытия.
+                • Исправлен баг наклона/сплющивания иконки после bounce (rotationX/Y/Z сбрасываются).
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3309,7 +3309,7 @@ class MainActivity : AppCompatActivity() {
                     val dy = ev.rawY - openDragStartY
                     val dist = kotlin.math.sqrt(dx * dx + dy * dy)
                     val vDist = kotlin.math.sqrt(vx * vx + vy * vy)
-                    val shouldClose = dist > 90f * d || vDist > 1600f || (dist > 50f * d && vDist > 900f)
+                    val shouldClose = dist > 140f * d || vDist > 2400f || (dist > 80f * d && vDist > 1400f)
                     val bounds = lastLaunchBounds
                     if (shouldClose && bounds != null) {
                         // cancel pending open and close this exact window to icon
@@ -3327,6 +3327,36 @@ class MainActivity : AppCompatActivity() {
                         val sy = (endH / screenH).coerceAtLeast(0.08f)
                         // physics-ish duration: faster fling = quicker close, but always dynamic
                         val dur = (280f - (vDist / 6000f).coerceIn(0f, 1f) * 120f).toLong().coerceIn(160L, 320L)
+                        val closeKey = lastLaunchKey
+                        val targetIcon = closeKey?.let { findIconViewForKey(it) }
+                        targetIcon?.alpha = 0f
+                        // morph window into icon near the end for a clean handoff
+                        ov.postDelayed({
+                            try {
+                                val app = closeKey?.let { findApp(it) }
+                                if (app != null) {
+                                    ov.background = app.icon.constantState?.newDrawable()?.mutate() ?: app.icon
+                                    ov.clipToOutline = true
+                                    val shape = prefs.iconShape
+                                    val radii = currentCornerRadii()
+                                    ov.outlineProvider = object : ViewOutlineProvider() {
+                                        override fun getOutline(view: View, outline: Outline) {
+                                            val w = view.width; val h = view.height
+                                            if (w <= 0 || h <= 0) return
+                                            if (radii != null && radii.size == 8) {
+                                                val path = android.graphics.Path()
+                                                path.addRoundRect(android.graphics.RectF(0f,0f,w.toFloat(),h.toFloat()), radii, android.graphics.Path.Direction.CW)
+                                                if (Build.VERSION.SDK_INT >= 30) outline.setPath(path) else @Suppress("DEPRECATION") outline.setConvexPath(path)
+                                                return
+                                            }
+                                            val r = when (shape) { "circle" -> minOf(w,h)/2f; "rounded" -> minOf(w,h)*0.22f; "squircle" -> minOf(w,h)*0.32f; else -> 0f }
+                                            if (r <= 0f) outline.setRect(0,0,w,h) else outline.setRoundRect(0,0,w,h,r)
+                                        }
+                                    }
+                                    ov.invalidateOutline()
+                                }
+                            } catch (_: Exception) {}
+                        }, (dur * 0.55f).toLong())
                         ov.animate().cancel()
                         ov.animate().translationX(tx).translationY(ty).scaleX(sx).scaleY(sy).rotation(0f).alpha(1f)
                             .setDuration(dur).setInterpolator(DecelerateInterpolator(1.6f))
@@ -3336,7 +3366,15 @@ class MainActivity : AppCompatActivity() {
                                 ov.isClickable = false
                                 ov.clipToOutline = false; ov.outlineProvider = ViewOutlineProvider.BACKGROUND
                                 clearBlur(); scaleHomeForOpen(false); animateDock(true)
-                                lastLaunchKey?.let { k -> findIconViewForKey(k)?.alpha = 1f }
+                                val iv = closeKey?.let { findIconViewForKey(it) }
+                                if (iv != null) {
+                                    iv.alpha = 1f
+                                    iv.rotationX = 0f; iv.rotationY = 0f; iv.rotation = 0f
+                                    iv.translationX = 0f; iv.translationY = 0f
+                                    iv.animate().cancel()
+                                    iv.scaleX = 0.86f; iv.scaleY = 0.86f
+                                    iv.animate().scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(OvershootInterpolator(1.8f)).start()
+                                }
                             }.start()
                     } else {
                         // return to open state; then complete launch
@@ -6006,7 +6044,6 @@ class MainActivity : AppCompatActivity() {
             view.pivotX = view.width / 2f; view.pivotY = view.height / 2f
         }
         fun settleTilt() {
-            if (!tiltBounce) return
             val rx = android.animation.ObjectAnimator.ofFloat(view, View.ROTATION_X, view.rotationX, 0f)
             val ry = android.animation.ObjectAnimator.ofFloat(view, View.ROTATION_Y, view.rotationY, 0f)
             val rz = android.animation.ObjectAnimator.ofFloat(view, View.ROTATION, view.rotation, 0f)
