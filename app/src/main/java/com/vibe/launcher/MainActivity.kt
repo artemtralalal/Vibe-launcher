@@ -3161,10 +3161,9 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.70-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.71-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Жест от полоски теперь динамический: окно следует за пальцем, смещается/вращается по направлению свайпа и улетает с инерцией.
-                • Убрано неудачное меню недавних; оставлен свайп домой/закрыть.
+                • Жест от полоски: вместо карточки используется скриншот-окно, оно следует за пальцем и при отпускании возвращается в приложение/уменьшается вниз, а не улетает в сторону.
                 • Меню рабочего стола: старое круговое с подписями.
             """.trimIndent()
         } catch (_: Exception) { }
@@ -3183,7 +3182,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupGestures() {
-        var gestureView: View? = null
+        var gestureView: ImageView? = null
         var gestureVT: android.view.VelocityTracker? = null
         var gStartX = 0f; var gStartY = 0f
         findViewById<View?>(R.id.gestureBar)?.setOnTouchListener { v, ev ->
@@ -3193,23 +3192,23 @@ class MainActivity : AppCompatActivity() {
                     gStartX = ev.rawX; gStartY = ev.rawY
                     gestureVT?.recycle(); gestureVT = android.view.VelocityTracker.obtain()
                     gestureVT?.addMovement(ev)
-                    val w = (root.width * 0.72f).toInt().coerceAtLeast((220*d).toInt())
-                    val h = (root.height * 0.42f).toInt().coerceAtLeast((180*d).toInt())
-                    val gv = View(this).apply {
-                        background = android.graphics.drawable.GradientDrawable().apply {
-                            cornerRadius = 28f * d
-                            setColor(0xFF2C2C2E.toInt())
-                            setStroke((1*d).toInt(), 0x55FFFFFF)
-                        }
-                        alpha = 0.95f
+                    val bmp = try { root.drawToBitmap() } catch (_: Exception) { null }
+                    val gv = ImageView(this).apply {
+                        if (bmp != null) setImageBitmap(bmp) else setBackgroundColor(0xFF2C2C2E.toInt())
+                        scaleType = ImageView.ScaleType.CENTER_CROP
                         elevation = 120f
+                        clipToOutline = true
+                        outlineProvider = object : ViewOutlineProvider() {
+                            override fun getOutline(view: View, outline: Outline) {
+                                outline.setRoundRect(0, 0, view.width, view.height, 28f * d)
+                            }
+                        }
                     }
-                    val lp = FrameLayout.LayoutParams(w, h)
-                    lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
-                    lp.bottomMargin = (72*d).toInt()
+                    val lp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
                     root.addView(gv, lp)
-                    gv.scaleX = 0.35f; gv.scaleY = 0.35f; gv.alpha = 0f
-                    gv.animate().alpha(0.96f).scaleX(0.55f).scaleY(0.55f).setDuration(120).start()
+                    gv.pivotX = root.width / 2f
+                    gv.pivotY = root.height.toFloat()
+                    gv.scaleX = 1f; gv.scaleY = 1f; gv.translationX = 0f; gv.translationY = 0f
                     gestureView = gv
                     true
                 }
@@ -3217,14 +3216,13 @@ class MainActivity : AppCompatActivity() {
                     gestureVT?.addMovement(ev)
                     val gv = gestureView ?: return@setOnTouchListener true
                     val dx = ev.rawX - gStartX
-                    val dy = gStartY - ev.rawY
-                    val progress = (dy / (root.height * 0.45f)).coerceIn(0f, 1f)
-                    val scale = 0.55f + progress * 0.35f
+                    val dyUp = (gStartY - ev.rawY).coerceAtLeast(0f)
+                    val progress = (dyUp / (root.height * 0.55f)).coerceIn(0f, 1f)
+                    val scale = 1f - progress * 0.72f
                     gv.scaleX = scale; gv.scaleY = scale
-                    gv.translationX = dx * (0.9f + progress * 0.3f)
-                    gv.translationY = -dy * 0.85f
-                    gv.rotation = (dx / root.width.coerceAtLeast(1)) * 18f
-                    gv.alpha = (0.96f - progress * 0.08f).coerceIn(0.7f, 0.96f)
+                    gv.translationX = dx * 0.55f
+                    gv.translationY = -dyUp * 0.35f
+                    gv.rotation = (dx / root.width.coerceAtLeast(1)) * 10f
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -3235,22 +3233,26 @@ class MainActivity : AppCompatActivity() {
                     gestureVT?.recycle(); gestureVT = null
                     val gv = gestureView; gestureView = null
                     if (gv != null) {
-                        val dy = gStartY - ev.rawY
-                        val threshold = 50f * d
-                        if (dy > threshold || vy < -800f) {
-                            val targetX = gv.translationX + vx * 0.18f
-                            val targetY = gv.translationY + vy * 0.18f - root.height * 0.25f
+                        val dyUp = (gStartY - ev.rawY).coerceAtLeast(0f)
+                        val threshold = 90f * d
+                        val shouldClose = dyUp > threshold || vy < -1200f
+                        if (shouldClose) {
+                            // animate window back into app/icon area (bottom center) instead of flying away
+                            val targetScale = 0.12f
+                            val targetX = (ev.rawX - root.width / 2f) * 0.25f
+                            val targetY = root.height * 0.35f
                             gv.animate().translationX(targetX).translationY(targetY)
-                                .scaleX(0.18f).scaleY(0.18f).alpha(0f)
-                                .rotation(gv.rotation + (vx / 2000f) * 20f)
-                                .setDuration(320).setInterpolator(DecelerateInterpolator(1.6f))
+                                .scaleX(targetScale).scaleY(targetScale).alpha(0f)
+                                .rotation(gv.rotation * 0.3f)
+                                .setDuration(320).setInterpolator(DecelerateInterpolator(1.7f))
                                 .withEndAction {
                                     try { root.removeView(gv) } catch (_: Exception) {}
                                     performHomeGesture()
                                 }.start()
                         } else {
-                            gv.animate().translationX(0f).translationY(0f).scaleX(0.35f).scaleY(0.35f).alpha(0f).rotation(0f)
-                                .setDuration(180).setInterpolator(DecelerateInterpolator(1.8f))
+                            // return to full app window
+                            gv.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).rotation(0f).alpha(1f)
+                                .setDuration(260).setInterpolator(DecelerateInterpolator(1.9f))
                                 .withEndAction { try { root.removeView(gv) } catch (_: Exception) {} }.start()
                         }
                     }
