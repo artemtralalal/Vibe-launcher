@@ -3225,11 +3225,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.75-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.76-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Drag-закрытие: окно морфится в иконку и отдаёт её с отскоком в точке возврата.
-                • Порог закрытия увеличен, чтобы случайный быстрый свайп не закрывал окно открытия.
-                • Исправлен баг наклона/сплющивания иконки после bounce (rotationX/Y/Z сбрасываются).
+                • Drag-закрытие использует скорость закрытия из настроек (closeDuration), а не фиксированную быструю.
+                • Порог drag смягчён, чтобы окно можно было перехватить до завершения открытия.
+                • Overlay-полоска поверх других приложений: увеличена зона касания, добавлен onTaskRemoved.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3309,7 +3309,7 @@ class MainActivity : AppCompatActivity() {
                     val dy = ev.rawY - openDragStartY
                     val dist = kotlin.math.sqrt(dx * dx + dy * dy)
                     val vDist = kotlin.math.sqrt(vx * vx + vy * vy)
-                    val shouldClose = dist > 140f * d || vDist > 2400f || (dist > 80f * d && vDist > 1400f)
+                    val shouldClose = dist > 100f * d || vDist > 1800f || (dist > 55f * d && vDist > 1000f)
                     val bounds = lastLaunchBounds
                     if (shouldClose && bounds != null) {
                         // cancel pending open and close this exact window to icon
@@ -3326,7 +3326,8 @@ class MainActivity : AppCompatActivity() {
                         val sx = (endW / screenW).coerceAtLeast(0.08f)
                         val sy = (endH / screenH).coerceAtLeast(0.08f)
                         // physics-ish duration: faster fling = quicker close, but always dynamic
-                        val dur = (280f - (vDist / 6000f).coerceIn(0f, 1f) * 120f).toLong().coerceIn(160L, 320L)
+                        val baseDur = prefs.closeDuration.toLong().coerceAtLeast(120L)
+                        val dur = (baseDur * (0.75f - (vDist / 8000f).coerceIn(0f, 1f) * 0.25f)).toLong().coerceIn(140L, baseDur)
                         val closeKey = lastLaunchKey
                         val targetIcon = closeKey?.let { findIconViewForKey(it) }
                         targetIcon?.alpha = 0f
