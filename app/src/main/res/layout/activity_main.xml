@@ -354,6 +354,92 @@
         app:tint="@color/white" />
 
     <FrameLayout
+        android:id="@+id/shadeOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:clickable="true"
+        android:focusable="true">
+
+        <View
+            android:id="@+id/shadeScrim"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#66000000" />
+
+        <LinearLayout
+            android:id="@+id/shadePanel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:layout_margin="8dp"
+            android:background="@drawable/bg_settings_panel">
+
+            <View
+                android:id="@+id/shadeHandle"
+                android:layout_width="44dp"
+                android:layout_height="5dp"
+                android:layout_gravity="center_horizontal"
+                android:background="#88FFFFFF"
+                android:layout_marginBottom="12dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="10dp">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Шторка уведомлений"
+                    android:textColor="@color/white"
+                    android:textStyle="bold"
+                    android:textSize="20sp"/>
+                <Button android:id="@+id/shadeClearBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Очистить"/>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/shadeQuickActions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="10dp">
+                <Button android:id="@+id/shadeQaWifi" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Wi‑Fi"/>
+                <Button android:id="@+id/shadeQaBt" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="BT"/>
+                <Button android:id="@+id/shadeQaFlash" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Фонарь"/>
+                <Button android:id="@+id/shadeQaSettings" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Настр."/>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/shadeEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Нет уведомлений или нет доступа к уведомлениям."
+                android:textColor="#CCFFFFFF"
+                android:padding="12dp"
+                android:visibility="gone"/>
+
+            <Button
+                android:id="@+id/shadePermissionBtn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Разрешить уведомления"
+                android:visibility="gone"/>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/shadeNotifList"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:clipToPadding="false"
+                android:paddingBottom="20dp"/>
+        </LinearLayout>
+    </FrameLayout>
+
+    <FrameLayout
         android:id="@+id/settingsOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -392,6 +478,14 @@
 
             <LinearLayout android:id="@+id/catRowAppearance" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Внешний вид" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/catRowGlass" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Liquid Glass" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/catRowShade" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Шторка уведомлений" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
             </LinearLayout>
             <LinearLayout android:id="@+id/catRowThemes" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
@@ -490,6 +584,33 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:padding="20dp">
+
+                    <LinearLayout android:id="@+id/catGlass" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/glassEnabledSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Включить Liquid Glass" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/glassIconEdgesSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Стеклянные грани иконок" android:textColor="@color/white"/>
+                        <TextView android:id="@+id/glassOpacityLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Прозрачность: 45%" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/glassOpacitySeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="90"/>
+                        <TextView android:id="@+id/glassBlurLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Размытие: 40%" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/glassBlurSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
+                        <TextView android:id="@+id/glassHighlightLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Блики: 55%" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/glassHighlightSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
+                        <TextView android:id="@+id/glassBorderLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Грань: 40%" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/glassBorderSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/catShade" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/shadeEnabledSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Включить шторку" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/shadeGlassCardsSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Стеклянные карточки" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/shadeGroupingSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Группировка уведомлений" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/shadeStackingSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Наслаивание карточек" android:textColor="@color/white"/>
+                        <TextView android:id="@+id/shadeAnimSpeedLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Скорость анимаций: 100%" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/shadeAnimSpeedSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="160"/>
+                        <TextView android:id="@+id/shadeBlurLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Размытие шторки: 50%" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/shadeBlurSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
+                        <TextView android:id="@+id/shadeSensitivityLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Чувствительность свайпа: 100%" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/shadeSensitivitySeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="160"/>
+                        <Button android:id="@+id/shadeOpenNotifAccessBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Разрешить доступ к уведомлениям"/>
+                    </LinearLayout>
 
                     <LinearLayout android:id="@+id/catThemes" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Пресет темы" android:textColor="@color/white" android:textStyle="bold" android:textSize="18sp"/>
