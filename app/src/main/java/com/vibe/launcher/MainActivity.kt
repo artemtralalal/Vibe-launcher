@@ -250,6 +250,7 @@ class MainActivity : AppCompatActivity() {
             if (intent?.action == "com.vibe.launcher.SHADE_CHANGED") renderShadeNotifications()
         }
     }
+    private var launchpadPanel: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -3479,11 +3480,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.82-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.83-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Vibe Duo Mode: отдельная категория в настройках (вкл/выкл, размер/прозрачность/край кнопки).
-                • Плавающая кнопка и переключение portrait/landscape по реальному повороту.
-                • Продолжается работа над Dock/Launchpad/виджетами/стабильностью.
+                • Landscape: кнопка Launchpad в доке, компактная панель приложений с запуском и закрытием по тапу снаружи.
+                • Vibe Duo: отдельная категория настроек.
+                • Продолжается работа над полноценным Dock 7+Launchpad, фото-виджетами, стеком виджетов и стабильностью поворота.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3948,6 +3949,12 @@ class MainActivity : AppCompatActivity() {
                 val stripLoc = IntArray(2); ss?.getLocationOnScreen(stripLoc)
                 val inStrip = ss != null && ev.rawX >= stripLoc[0] && ev.rawX <= stripLoc[0] + ss.width && ev.rawY >= stripLoc[1] && ev.rawY <= stripLoc[1] + ss.height
                 if (!inside && !inStrip) hideSidebarPanel()
+            }
+            val lpPanel = launchpadPanel
+            if (lpPanel != null) {
+                val loc = IntArray(2); lpPanel.getLocationOnScreen(loc)
+                val inside = ev.rawX >= loc[0] && ev.rawX <= loc[0] + lpPanel.width && ev.rawY >= loc[1] && ev.rawY <= loc[1] + lpPanel.height
+                if (!inside) hideLaunchpad()
             }
         }
         handlePageDrag(ev)
@@ -5099,6 +5106,47 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun toggleLaunchpad() { if (launchpadPanel != null) hideLaunchpad() else showLaunchpad() }
+    private fun hideLaunchpad() {
+        launchpadPanel?.let { p -> p.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(160).withEndAction { try { (p.parent as? ViewGroup)?.removeView(p) } catch (_: Exception) {} }.start() }
+        launchpadPanel = null
+    }
+    private fun showLaunchpad() {
+        if (launchpadPanel != null) return
+        val d = resources.displayMetrics.density
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((12*d).toInt(), (12*d).toInt(), (12*d).toInt(), (12*d).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 24*d; setColor(0xCC1A1A1A.toInt()); setStroke((1*d).toInt(), 0x66FFFFFF) }
+            elevation = 220f
+        }
+        val title = TextView(this).apply { text = "Launchpad"; setTextColor(Color.WHITE); textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD) }
+        panel.addView(title)
+        val sv = android.widget.ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (280*d).toInt()) }
+        val grid = android.widget.GridLayout(this).apply { columnCount = 5 }
+        val apps = allApps.filter { !it.key.startsWith(".folder:") }
+        apps.forEach { app ->
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
+                layoutParams = android.widget.GridLayout.LayoutParams().apply { width = (84*d).toInt(); height = (92*d).toInt() }
+                val iv = ImageView(this).apply { setImageDrawable(app.icon.constantState?.newDrawable()?.mutate() ?: app.icon); layoutParams = LinearLayout.LayoutParams((52*d).toInt(), (52*d).toInt()) }
+                val tv = TextView(this).apply { text = app.label; setTextColor(Color.WHITE); textSize = 11f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+                addView(iv); addView(tv)
+                setOnClickListener { hideLaunchpad(); launchApp(app, iv, false) }
+            }
+            grid.addView(cell)
+        }
+        sv.addView(grid)
+        panel.addView(sv)
+        val lp = FrameLayout.LayoutParams((460*d).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT)
+        lp.gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.END
+        lp.marginEnd = (96*d).toInt()
+        panel.alpha = 0f; panel.scaleX = 0.96f; panel.scaleY = 0.96f
+        root.addView(panel, lp)
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(DecelerateInterpolator(1.5f)).start()
+        launchpadPanel = panel
+    }
+
     private fun renderDock() {
         dockBar.removeAllViews()
         dockBar.clipChildren = false
@@ -5172,6 +5220,17 @@ class MainActivity : AppCompatActivity() {
             lp2.gravity = android.view.Gravity.CENTER
             ph.layoutParams = lp2
             dockBar.addView(ph, 0)
+        }
+        if (landscape) {
+            val lpBtn = TextView(this).apply {
+                text = "▦"; textSize = 18f; gravity = android.view.Gravity.CENTER; setTextColor(Color.DKGRAY)
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 14f * density; setColor(0xF2FFFFFF.toInt()); setStroke((1*density).toInt(), 0x66FFFFFF) }
+                setOnClickListener { toggleLaunchpad() }
+            }
+            val sz = (52 * density).toInt()
+            val lp2 = if (vertical) LinearLayout.LayoutParams(sz, sz).apply { topMargin = (8*density).toInt() } else LinearLayout.LayoutParams(sz, sz).apply { marginStart = (8*density).toInt() }
+            lp2.gravity = android.view.Gravity.CENTER
+            dockBar.addView(lpBtn, lp2)
         }
         val drawerBtn = findViewById<ImageButton>(R.id.drawerBtn)
         drawerBtn.isVisible = prefs.drawerStyle == "button" && prefs.drawerLayout != "ios" && !ipad
