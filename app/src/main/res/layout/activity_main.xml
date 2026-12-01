@@ -514,6 +514,10 @@
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Рабочий стол" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
             </LinearLayout>
+            <LinearLayout android:id="@+id/catRowDuo" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Vibe Duo Mode" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
+            </LinearLayout>
             <LinearLayout android:id="@+id/catRowDock" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Док-бар" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
@@ -812,7 +816,6 @@
                     </LinearLayout>
 
                     <LinearLayout android:id="@+id/catHome" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/duoModeSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Vibe Duo Mode (плавающая кнопка)" android:textColor="@color/white"/>
                         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/desktopModeSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Режим ПК/планшета в горизонтали" android:textColor="@color/white" />
                         <TextView android:id="@+id/landDockLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Док: Снизу" android:textColor="@color/white" />
                         <Button android:id="@+id/landDockBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Положение дока"/>
@@ -832,6 +835,16 @@
                         <SeekBar android:id="@+id/gridTopPadSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200"/>
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Отступ иконок снизу" android:textColor="#CCFFFFFF"/>
                         <SeekBar android:id="@+id/gridBottomPadSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200"/>
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/catDuo" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/duoModeSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Включить Vibe Duo Mode" android:textColor="@color/white"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Плавающая кнопка появляется на рабочем столе. Нажми: сложить/развернуть, затем переверни устройство." android:textColor="#CCFFFFFF" android:textSize="12sp" android:layout_marginBottom="8dp"/>
+                        <TextView android:id="@+id/duoFabSizeLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Размер кнопки: 52dp" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/duoFabSizeSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="60"/>
+                        <TextView android:id="@+id/duoFabAlphaLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Прозрачность кнопки: 85%" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/duoFabAlphaSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="80"/>
+                        <Button android:id="@+id/duoFabEdgeBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Край: справа"/>
                     </LinearLayout>
 
                     <LinearLayout android:id="@+id/catDock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
