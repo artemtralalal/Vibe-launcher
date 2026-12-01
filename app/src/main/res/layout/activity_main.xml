@@ -330,6 +330,20 @@
     <View android:id="@+id/insetBarBottom" android:layout_width="match_parent" android:layout_height="0dp" android:layout_gravity="bottom" android:background="#FF000000" android:visibility="gone"/>
     <View android:id="@+id/gestureBar" android:layout_width="140dp" android:layout_height="28dp" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="8dp" android:background="@android:color/transparent" android:alpha="0.95" android:visibility="gone"/>
 
+    <TextView
+        android:id="@+id/duoFab"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="24dp"
+        android:background="@drawable/bg_search_capsule"
+        android:gravity="center"
+        android:text="◫"
+        android:textColor="@color/white"
+        android:textSize="20sp"
+        android:visibility="gone"
+        android:elevation="120dp" />
+
     <View android:id="@+id/sidebarStrip" android:layout_width="6dp" android:layout_height="180dp" android:layout_gravity="center_vertical|start" android:background="#55FFFFFF" android:visibility="gone"/>
     <LinearLayout android:id="@+id/sidebarPanel" android:layout_width="84dp" android:layout_height="360dp" android:layout_gravity="center_vertical|start" android:layout_marginStart="10dp" android:orientation="vertical" android:padding="8dp" android:background="@drawable/bg_settings_panel" android:visibility="gone" android:elevation="180dp">
         <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
@@ -798,6 +812,7 @@
                     </LinearLayout>
 
                     <LinearLayout android:id="@+id/catHome" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/duoModeSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Vibe Duo Mode (плавающая кнопка)" android:textColor="@color/white"/>
                         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/desktopModeSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Режим ПК/планшета в горизонтали" android:textColor="@color/white" />
                         <TextView android:id="@+id/landDockLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Док: Снизу" android:textColor="@color/white" />
                         <Button android:id="@+id/landDockBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Положение дока"/>
