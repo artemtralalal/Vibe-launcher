@@ -343,6 +343,7 @@ class MainActivity : AppCompatActivity() {
         try { appWidgetHost?.startListening() } catch (_: Exception) {}
         updateGestureOverlayService()
         updateSidebarUi()
+        updateDuoFab()
         try {
             if (android.os.Build.VERSION.SDK_INT >= 33) {
                 registerReceiver(shadeReceiver, android.content.IntentFilter("com.vibe.launcher.SHADE_CHANGED"), android.content.Context.RECEIVER_NOT_EXPORTED)
@@ -386,13 +387,16 @@ class MainActivity : AppCompatActivity() {
                 persistLayoutForMode(lastLayoutMode)
                 loadLayoutForMode(newMode)
                 lastLayoutMode = newMode
+                val pending = prefs.duoPendingOrientation
+                val isLand = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                if ((pending == "landscape" && isLand) || (pending == "portrait" && !isLand)) prefs.duoPendingOrientation = ""
                 val flash = View(this)
-                flash.setBackgroundColor(0xFF000000.toInt())
+                flash.setBackgroundColor(if (prefs.duoModeEnabled) 0xFF0A1020.toInt() else 0xFF000000.toInt())
                 flash.alpha = 0f
                 root.addView(flash, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-                flash.animate().alpha(1f).setDuration(120).withEndAction {
-                    applyOrientationLayout(); renderDock(); renderCurrentPage(); applyVisualStyle(); applyDrawerLayout(); applyFullscreenMode()
-                    flash.animate().alpha(0f).setDuration(220).withEndAction { try { root.removeView(flash) } catch (_: Exception) {} }.start()
+                flash.animate().alpha(1f).setDuration(140).withEndAction {
+                    applyOrientationLayout(); renderDock(); renderCurrentPage(); applyVisualStyle(); applyDrawerLayout(); applyFullscreenMode(); updateDuoFab(); updateSidebarUi()
+                    flash.animate().alpha(0f).setDuration(260).withEndAction { try { root.removeView(flash) } catch (_: Exception) {} }.start()
                 }.start()
                 return
             }
@@ -3224,6 +3228,61 @@ class MainActivity : AppCompatActivity() {
         settingsOverlay.isVisible = false
     }
 
+    private fun updateDuoFab() {
+        val fab = findViewById<TextView?>(R.id.duoFab) ?: return
+        val show = prefs.duoModeEnabled
+        fab.isVisible = show
+        if (!show) return
+        val d = resources.displayMetrics.density
+        val size = (prefs.duoFabSize * d).toInt()
+        val lp = (fab.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(size, size)
+        lp.width = size; lp.height = size
+        lp.gravity = android.view.Gravity.TOP or android.view.Gravity.START
+        lp.leftMargin = (prefs.duoFabX * d).toInt().coerceAtLeast(0)
+        lp.topMargin = (prefs.duoFabY * d).toInt().coerceAtLeast(0)
+        fab.layoutParams = lp
+        fab.alpha = prefs.duoFabAlpha / 100f
+        fab.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(0x66FFFFFF)
+            setStroke((1*d).toInt(), 0x99FFFFFF)
+        }
+        fab.setOnClickListener { showDuoMenu() }
+        fab.setOnLongClickListener {
+            android.widget.Toast.makeText(this, "Перетащи кружок Vibe Duo", android.widget.Toast.LENGTH_SHORT).show(); true
+        }
+        fab.setOnTouchListener(object : View.OnTouchListener {
+            var dx=0f; dy=0f; moved=false
+            override fun onTouch(v: View, ev: android.view.MotionEvent): Boolean {
+                val lp2 = v.layoutParams as? FrameLayout.LayoutParams ?: return false
+                when (ev.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { dx = ev.rawX - lp2.leftMargin; dy = ev.rawY - lp2.topMargin; moved=false; return false }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val nx = (ev.rawX - dx).toInt(); val ny = (ev.rawY - dy).toInt()
+                        if (kotlin.math.abs(nx-lp2.leftMargin) > 6 || kotlin.math.abs(ny-lp2.topMargin) > 6) moved=true
+                        if (moved) { lp2.leftMargin = nx.coerceIn(0, (root.width-size).coerceAtLeast(0)); lp2.topMargin = ny.coerceIn(0, (root.height-size).coerceAtLeast(0)); v.layoutParams = lp2; return true }
+                    }
+                    android.view.MotionEvent.ACTION_UP -> { if (moved) { prefs.duoFabX = (lp2.leftMargin/d).toInt(); prefs.duoFabY = (lp2.topMargin/d).toInt(); return true } }
+                }
+                return false
+            }
+        })
+    }
+
+    private fun showDuoMenu() {
+        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val title = if (landscape) "Развернуть экран" else "Сложить экран"
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Vibe Duo Mode")
+            .setMessage(if (landscape) "Переверните устройство в вертикальное положение после подтверждения." else "Переверните устройство в горизонтальное положение после подтверждения.")
+            .setPositiveButton(title) { _, _ ->
+                prefs.duoPendingOrientation = if (landscape) "portrait" else "landscape"
+                android.widget.Toast.makeText(this, if (landscape) "Переверните устройство в вертикальное положение" else "Переверните устройство в горизонтальное положение", android.widget.Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
     private fun isNotificationAccessEnabled(): Boolean {
         val enabled = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
         return enabled.contains(packageName)
@@ -3282,6 +3341,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button?>(R.id.shadeOpenNotifAccessBtn)?.setOnClickListener {
             try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) {}
         }
+        findViewById<com.google.android.material.switchmaterial.SwitchMaterial?>(R.id.duoModeSwitch)?.apply { isChecked = prefs.duoModeEnabled; setOnCheckedChangeListener { _, c -> prefs.duoModeEnabled = c; updateDuoFab() } }
     }
 
     private var shadeTouchY = 0f
@@ -3391,11 +3451,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.80-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.81-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Liquid Glass MVP: настройки стекла (прозрачность, размытие, блики, грань, грани иконок) и применение к панелям/шторке.
-                • Шторка уведомлений MVP: свайп вниз по пустому рабочему столу, карточки уведомлений, быстрые действия, очистка, доступ к Notification Access.
-                • IslandNotificationService хранит активные уведомления для шторки.
+                • Vibe Duo Mode MVP: плавающая кнопка, меню сложить/развернуть, ожидание реального поворота и переключение layout-конфига.
+                • Liquid Glass/шторка уведомлений MVP сохранены.
+                • Основа для независимых portrait/landscape конфигов (уже используется раздельное сохранение layout по режиму).
             """.trimIndent()
         } catch (_: Exception) { }
     }
