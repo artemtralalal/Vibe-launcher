@@ -3205,6 +3205,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.catRowThemes).setOnClickListener { showSettingsCategory("themes") }
         findViewById<View>(R.id.catRowAnimations).setOnClickListener { showSettingsCategory("animations") }
         findViewById<View>(R.id.catRowHome).setOnClickListener { showSettingsCategory("home") }
+        findViewById<View>(R.id.catRowDuo).setOnClickListener { showSettingsCategory("duo") }
         findViewById<View>(R.id.catRowDock).setOnClickListener { showSettingsCategory("dock") }
         findViewById<View>(R.id.catRowScreen).setOnClickListener { showSettingsCategory("screen") }
         findViewById<View>(R.id.catRowDrawer).setOnClickListener { showSettingsCategory("drawer") }
@@ -3342,6 +3343,32 @@ class MainActivity : AppCompatActivity() {
             try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) {}
         }
         findViewById<com.google.android.material.switchmaterial.SwitchMaterial?>(R.id.duoModeSwitch)?.apply { isChecked = prefs.duoModeEnabled; setOnCheckedChangeListener { _, c -> prefs.duoModeEnabled = c; updateDuoFab() } }
+        findViewById<SeekBar?>(R.id.duoFabSizeSeek)?.apply {
+            max = 60; progress = (prefs.duoFabSize - 36).coerceIn(0,60)
+            findViewById<TextView?>(R.id.duoFabSizeLabel)?.text = "Размер кнопки: ${prefs.duoFabSize}dp"
+            setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) { prefs.duoFabSize = p + 36; findViewById<TextView?>(R.id.duoFabSizeLabel)?.text = "Размер кнопки: ${prefs.duoFabSize}dp"; updateDuoFab() } }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        findViewById<SeekBar?>(R.id.duoFabAlphaSeek)?.apply {
+            max = 80; progress = (prefs.duoFabAlpha - 20).coerceIn(0,80)
+            findViewById<TextView?>(R.id.duoFabAlphaLabel)?.text = "Прозрачность кнопки: ${prefs.duoFabAlpha}%"
+            setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) { prefs.duoFabAlpha = p + 20; findViewById<TextView?>(R.id.duoFabAlphaLabel)?.text = "Прозрачность кнопки: ${prefs.duoFabAlpha}%"; updateDuoFab() } }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        findViewById<Button?>(R.id.duoFabEdgeBtn)?.apply {
+            text = "Край: ${prefs.duoFabEdge}"
+            setOnClickListener {
+                val opts = listOf("left","right","top","bottom")
+                val i = (opts.indexOf(prefs.duoFabEdge) + 1) % opts.size
+                prefs.duoFabEdge = opts[i]; text = "Край: ${prefs.duoFabEdge}"; updateDuoFab()
+            }
+        }
     }
 
     private var shadeTouchY = 0f
@@ -3405,7 +3432,7 @@ class MainActivity : AppCompatActivity() {
             (detail.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.NO_GRAVITY }
             findViewById<View>(R.id.settingsBackBtn).isVisible = true
         }
-        listOf(R.id.catAppearance, R.id.catGlass, R.id.catShade, R.id.catThemes, R.id.catAnimations, R.id.catHome, R.id.catDock, R.id.catScreen, R.id.catDrawer, R.id.catPower, R.id.catSound, R.id.catTouch, R.id.catDesktop, R.id.catLock, R.id.catIsland, R.id.catAbout).forEach {
+        listOf(R.id.catAppearance, R.id.catGlass, R.id.catShade, R.id.catThemes, R.id.catAnimations, R.id.catHome, R.id.catDuo, R.id.catDock, R.id.catScreen, R.id.catDrawer, R.id.catPower, R.id.catSound, R.id.catTouch, R.id.catDesktop, R.id.catLock, R.id.catIsland, R.id.catAbout).forEach {
             findViewById<View?>(it)?.isVisible = landscape && it == R.id.catAppearance
         }
         if (landscape) findViewById<TextView>(R.id.settingsDetailTitle).text = "Внешний вид"
@@ -3422,6 +3449,7 @@ class MainActivity : AppCompatActivity() {
             "themes" to (R.id.catThemes to "Темы"),
             "animations" to (R.id.catAnimations to "Анимации"),
             "home" to (R.id.catHome to "Рабочий стол"),
+            "duo" to (R.id.catDuo to "Vibe Duo Mode"),
             "dock" to (R.id.catDock to "Док-бар"),
             "screen" to (R.id.catScreen to "Экран"),
             "drawer" to (R.id.catDrawer to "Меню приложений"),
@@ -3451,11 +3479,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.81-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.82-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Vibe Duo Mode MVP: плавающая кнопка, меню сложить/развернуть, ожидание реального поворота и переключение layout-конфига.
-                • Liquid Glass/шторка уведомлений MVP сохранены.
-                • Основа для независимых portrait/landscape конфигов (уже используется раздельное сохранение layout по режиму).
+                • Vibe Duo Mode: отдельная категория в настройках (вкл/выкл, размер/прозрачность/край кнопки).
+                • Плавающая кнопка и переключение portrait/landscape по реальному повороту.
+                • Продолжается работа над Dock/Launchpad/виджетами/стабильностью.
             """.trimIndent()
         } catch (_: Exception) { }
     }
