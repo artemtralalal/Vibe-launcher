@@ -586,6 +586,29 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getInt("shade_swipe_sensitivity", 100)
         set(v) = prefs.edit().putInt("shade_swipe_sensitivity", v.coerceIn(40, 200)).apply()
 
+    // Vibe Duo Mode
+    var duoModeEnabled: Boolean
+        get() = prefs.getBoolean("duo_mode_enabled", false)
+        set(v) = prefs.edit().putBoolean("duo_mode_enabled", v).apply()
+    var duoFabX: Int
+        get() = prefs.getInt("duo_fab_x", 24)
+        set(v) = prefs.edit().putInt("duo_fab_x", v).apply()
+    var duoFabY: Int
+        get() = prefs.getInt("duo_fab_y", 200)
+        set(v) = prefs.edit().putInt("duo_fab_y", v).apply()
+    var duoFabSize: Int
+        get() = prefs.getInt("duo_fab_size", 52)
+        set(v) = prefs.edit().putInt("duo_fab_size", v.coerceIn(36, 96)).apply()
+    var duoFabAlpha: Int
+        get() = prefs.getInt("duo_fab_alpha", 85)
+        set(v) = prefs.edit().putInt("duo_fab_alpha", v.coerceIn(20, 100)).apply()
+    var duoFabEdge: String
+        get() = prefs.getString("duo_fab_edge", "right") ?: "right"
+        set(v) = prefs.edit().putString("duo_fab_edge", v).apply()
+    var duoPendingOrientation: String
+        get() = prefs.getString("duo_pending_orientation", "") ?: "" // "landscape"|"portrait"|""
+        set(v) = prefs.edit().putString("duo_pending_orientation", v).apply()
+
     fun getCloseAnim(key: String): String = prefs.getString("close_anim_$key", "") ?: ""
     fun setCloseAnim(key: String, value: String) { prefs.edit().putString("close_anim_$key", value).apply() }
     fun getOpenAnim(key: String): String = prefs.getString("open_anim_$key", "") ?: ""
