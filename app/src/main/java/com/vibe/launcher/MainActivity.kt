@@ -3480,11 +3480,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.83-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.84-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Landscape: кнопка Launchpad в доке, компактная панель приложений с запуском и закрытием по тапу снаружи.
-                • Vibe Duo: отдельная категория настроек.
-                • Продолжается работа над полноценным Dock 7+Launchpad, фото-виджетами, стеком виджетов и стабильностью поворота.
+                • Landscape: свайп вверх открывает Launchpad вместо обычного меню, кнопка drawer скрыта в landscape.
+                • Launchpad MVP в доке.
+                • Продолжается работа: Dock 7+Launchpad, фото-виджеты, стек виджетов, Liquid Glass fix, стабильность поворота.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3898,6 +3898,8 @@ class MainActivity : AppCompatActivity() {
                             // gesture: swipe up from bar area -> home/close action
                             performHomeGesture(); return true
                         }
+                        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                        if (landscape) { toggleLaunchpad(); return true }
                         val iosMode = (prefs.drawerStyle == "ios" || prefs.drawerLayout == "ios")
                         if (iosMode && prefs.iosLibraryOpenMode == "swipe_up") { openDrawer(); return true }
                         if (prefs.drawerStyle != "button" && !iosMode) { openDrawer(); return true }
@@ -5233,7 +5235,7 @@ class MainActivity : AppCompatActivity() {
             dockBar.addView(lpBtn, lp2)
         }
         val drawerBtn = findViewById<ImageButton>(R.id.drawerBtn)
-        drawerBtn.isVisible = prefs.drawerStyle == "button" && prefs.drawerLayout != "ios" && !ipad
+        drawerBtn.isVisible = !landscape && prefs.drawerStyle == "button" && prefs.drawerLayout != "ios" && !ipad
         drawerBtn.setColorFilter(prefs.accentColor)
         drawerBtn.setOnClickListener { if (appDrawer.isVisible) closeDrawer() else openDrawer() }
     }
