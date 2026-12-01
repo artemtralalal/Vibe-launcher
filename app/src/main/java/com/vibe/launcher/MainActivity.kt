@@ -3247,14 +3247,16 @@ class MainActivity : AppCompatActivity() {
         fab.background = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.OVAL
             setColor(0x66FFFFFF)
-            setStroke((1*d).toInt(), 0x99FFFFFF)
+            setStroke((1*d).toInt(), 0x99FFFFFF.toInt())
         }
         fab.setOnClickListener { showDuoMenu() }
         fab.setOnLongClickListener {
             android.widget.Toast.makeText(this, "Перетащи кружок Vibe Duo", android.widget.Toast.LENGTH_SHORT).show(); true
         }
         fab.setOnTouchListener(object : View.OnTouchListener {
-            var dx=0f; dy=0f; moved=false
+            var dx = 0f
+            var dy = 0f
+            var moved = false
             override fun onTouch(v: View, ev: android.view.MotionEvent): Boolean {
                 val lp2 = v.layoutParams as? FrameLayout.LayoutParams ?: return false
                 when (ev.actionMasked) {
@@ -3480,10 +3482,10 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.84-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.85-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Landscape: свайп вверх открывает Launchpad вместо обычного меню, кнопка drawer скрыта в landscape.
-                • Launchpad MVP в доке.
+                • Исправлен краш компиляции 1.84-beta (Duo FAB touch + Launchpad context).
+                • Landscape: свайп вверх открывает Launchpad, кнопка drawer скрыта.
                 • Продолжается работа: Dock 7+Launchpad, фото-виджеты, стек виджетов, Liquid Glass fix, стабильность поворота.
             """.trimIndent()
         } catch (_: Exception) { }
@@ -5128,11 +5130,11 @@ class MainActivity : AppCompatActivity() {
         val grid = android.widget.GridLayout(this).apply { columnCount = 5 }
         val apps = allApps.filter { !it.key.startsWith(".folder:") }
         apps.forEach { app ->
-            val cell = LinearLayout(this).apply {
+            val cell = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
                 layoutParams = android.widget.GridLayout.LayoutParams().apply { width = (84*d).toInt(); height = (92*d).toInt() }
-                val iv = ImageView(this).apply { setImageDrawable(app.icon.constantState?.newDrawable()?.mutate() ?: app.icon); layoutParams = LinearLayout.LayoutParams((52*d).toInt(), (52*d).toInt()) }
-                val tv = TextView(this).apply { text = app.label; setTextColor(Color.WHITE); textSize = 11f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+                val iv = ImageView(this@MainActivity).apply { setImageDrawable(app.icon.constantState?.newDrawable()?.mutate() ?: app.icon); layoutParams = LinearLayout.LayoutParams((52*d).toInt(), (52*d).toInt()) }
+                val tv = TextView(this@MainActivity).apply { text = app.label; setTextColor(Color.WHITE); textSize = 11f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
                 addView(iv); addView(tv)
                 setOnClickListener { hideLaunchpad(); launchApp(app, iv, false) }
             }
