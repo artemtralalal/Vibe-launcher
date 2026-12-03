@@ -94,7 +94,7 @@ class VibeWallpaperView @JvmOverloads constructor(
         val w = width; val h = height
         if (w <= 0 || h <= 0) return
         val t = phase
-        val drift = sin(t * Math.PI * 2.0) * 10f
+        val drift = sin(t * 6.2831853f) * 10f
 
         when (style) {
             "moon" -> drawMoon(c, w, h, drift)
@@ -186,9 +186,9 @@ class VibeWallpaperView @JvmOverloads constructor(
         paint.color = 0xFF3E8E5A.toInt()
         val land = Path().apply {
             moveTo(cx - r * 0.55f, cy - r * 0.35f)
-            quadraticTo(cx - r * 0.1f, cy - r * 0.75f, cx + r * 0.25f, cy - r * 0.4f)
-            quadraticTo(cx + r * 0.6f, cy - r * 0.1f, cx + r * 0.2f, cy + r * 0.25f)
-            quadraticTo(cx - r * 0.3f, cy + r * 0.5f, cx - r * 0.55f, cy - r * 0.35f)
+            quadTo(cx - r * 0.1f, cy - r * 0.75f, cx + r * 0.25f, cy - r * 0.4f)
+            quadTo(cx + r * 0.6f, cy - r * 0.1f, cx + r * 0.2f, cy + r * 0.25f)
+            quadTo(cx - r * 0.3f, cy + r * 0.5f, cx - r * 0.55f, cy - r * 0.35f)
             close()
         }
         c.drawPath(land, paint)
@@ -265,7 +265,7 @@ class VibeWallpaperView @JvmOverloads constructor(
             val y = (b[1] + Math.cos(tPhase() * 1.6 + i).toFloat() * 0.015f) * h
             val r = b[2] * w * (1f - p * 0.25f)
             paint.shader = RadialGradient(x - r * 0.3f, y - r * 0.3f, r * 0.05f, x, y, r,
-                intArrayOf(0x88FFFFFF, 0x334A90FF, 0x00000000), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+                intArrayOf(0x88FFFFFF.toInt(), 0x334A90FF, 0x00000000), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
             c.drawCircle(x, y, r, paint)
             paint.shader = null
             paint.color = 0x33FFFFFF; paint.style = Paint.Style.STROKE
