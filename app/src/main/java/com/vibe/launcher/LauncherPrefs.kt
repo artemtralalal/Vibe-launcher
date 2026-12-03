@@ -101,6 +101,14 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getInt("mono_wallpaper_style", 0)
         set(v) = prefs.edit().putInt("mono_wallpaper_style", v).apply()
 
+    var wallpaperStyle: String
+        get() = prefs.getString("wallpaper_style", "coloros1") ?: "coloros1"
+        set(v) = prefs.edit().putString("wallpaper_style", v).apply()
+
+    var hyperos4Beta2: Boolean
+        get() = prefs.getBoolean("hyperos4_beta2", false)
+        set(v) = prefs.edit().putBoolean("hyperos4_beta2", v).apply()
+
     var newCloseAnim: Boolean
         get() = prefs.getBoolean("new_close_anim", true)
         set(v) = prefs.edit().putBoolean("new_close_anim", v).apply()
