@@ -55,6 +55,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var root: FrameLayout
     private lateinit var homeContent: View
     private var wallpaperBlurView: ImageView? = null
+    private var vibeWallpaperView: VibeWallpaperView? = null
+    private var pendingGestureBounceForce: Float = 0f
+    private var menuIconView: View? = null
     private var appWidgetHost: android.appwidget.AppWidgetHost? = null
     private val APPWIDGET_HOST_ID = 1024
     private val REQ_PICK_WIDGET = 7771
@@ -127,7 +130,13 @@ class MainActivity : AppCompatActivity() {
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_USER_PRESENT) {
-                stopAodOverlay()
+                val aw = aodWallpaper
+                if (aw != null) {
+                    aw.playUnlock()
+                    root.postDelayed({ stopAodOverlay(); aodWallpaper = null }, 720)
+                } else stopAodOverlay()
+                vibeWallpaperView?.lockMode = false
+                vibeWallpaperView?.playUnlock()
                 playUnlockSuperVideo()
                 playUnlockAnimation()
             }
@@ -138,6 +147,8 @@ class MainActivity : AppCompatActivity() {
             val canDraw = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this@MainActivity)
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    vibeWallpaperView?.lockMode = true
+                    vibeWallpaperView?.resetUnlock()
                     if ((prefs.aodEnabled || prefs.lockScreenEnabled) && canDraw) startAodOverlay()
                 }
                 Intent.ACTION_SCREEN_ON -> {
@@ -270,6 +281,14 @@ class MainActivity : AppCompatActivity() {
             root.addView(wp, 0)
             wallpaperBlurView = wp
         } catch (_: Exception) {}
+        try {
+            val vw = VibeWallpaperView(this).apply {
+                layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            }
+            root.addView(vw, 1)
+            vibeWallpaperView = vw
+            applyWallpaperStyle()
+        } catch (_: Exception) {}
         gridRecycler = findViewById(R.id.gridRecycler)
         dockBar = findViewById(R.id.dockBar)
         dockContainer = findViewById(R.id.dockContainer)
@@ -371,6 +390,15 @@ class MainActivity : AppCompatActivity() {
         } else {
             closeTargetView?.alpha = 1f; closeTargetView = null
             clearBlur()
+        }
+        root.postDelayed({ flushPendingGestureBounce() }, 380)
+    }
+
+    private fun flushPendingGestureBounce() {
+        val f = pendingGestureBounceForce
+        if (f > 0f && prefs.gestureBounce) {
+            pendingGestureBounceForce = 0f
+            bounceHomeIconWithForce(f)
         }
     }
 
@@ -898,6 +926,7 @@ class MainActivity : AppCompatActivity() {
         val next = currentPageIndex + delta
         if (next > pages.lastIndex) return
         if (next < 0) return
+        vibeWallpaperView?.nudge(delta)
         val w = gridRecycler.width.toFloat().coerceAtLeast(1f)
         val outX = if (delta > 0) -w else w
         val inX = -outX
@@ -1438,6 +1467,20 @@ class MainActivity : AppCompatActivity() {
         updateIconPackLabel()
         findViewById<Button>(R.id.pickIconPackBtn).setOnClickListener { showIconPackPicker() }
         findViewById<Button>(R.id.wallpaperBtn).setOnClickListener { openWallpaperPicker() }
+        findViewById<Button?>(R.id.wallpaperStyleBtn)?.setOnClickListener { showWallpaperStylePicker() }
+        findViewById<Button?>(R.id.unlockPreviewBtn)?.setOnClickListener {
+            vibeWallpaperView?.playUnlock()
+            playUnlockAnimation()
+            android.widget.Toast.makeText(this, "Разблокировка", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        findViewById<SwitchMaterial?>(R.id.hyperos4Beta2Switch)?.apply {
+            isChecked = prefs.hyperos4Beta2
+            setOnCheckedChangeListener { _, c ->
+                prefs.hyperos4Beta2 = c
+                prefs.unlockAnim = if (c) "hyperos4b2" else "hyperos4"
+                updateUnlockLabel()
+            }
+        }
         val accentMap = mapOf(
             R.id.accentPurple to 0xFF7C4DFF.toInt(), R.id.accentBlue to 0xFF448AFF.toInt(),
             R.id.accentGreen to 0xFF00C853.toInt(), R.id.accentOrange to 0xFFFF6D00.toInt(),
@@ -2089,8 +2132,17 @@ class MainActivity : AppCompatActivity() {
     private var aodTapCount = 0
     private var aodLastTap = 0L
 
+    private var aodWallpaper: VibeWallpaperView? = null
+
     private fun buildAodContent(preview: Boolean): FrameLayout {
         val container = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        val wv = VibeWallpaperView(this).apply {
+            style = prefs.wallpaperStyle
+            lockMode = true
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        }
+        aodWallpaper = wv
+        container.addView(wv, 0)
         val clock = TextView(this).apply {
             val style = prefs.aodStyle
             val now = java.util.Date()
@@ -2880,6 +2932,51 @@ class MainActivity : AppCompatActivity() {
             }.show()
     }
 
+    private val wallpaperStyleLabels = listOf(
+        "coloros1" to "ColorOS · градиент 1",
+        "coloros2" to "ColorOS · глубокий океан",
+        "coloros3" to "ColorOS · закат",
+        "coloros4" to "ColorOS · неон",
+        "moon" to "Луна 3D · ночь/день",
+        "earth" to "Земля 3D · заснеженные горы",
+        "meizu" to "Meizu · стеклянный пузырь",
+        "mono" to "Ч/Б статичные",
+        "system" to "Системные обои"
+    )
+
+    private fun applyWallpaperStyle() {
+        val v = vibeWallpaperView ?: return
+        val style = prefs.wallpaperStyle
+        if (style == "system" || style == "mono") {
+            v.isVisible = false
+            wallpaperBlurView?.isVisible = true
+        } else {
+            v.style = style
+            v.isVisible = true
+            wallpaperBlurView?.isVisible = false
+        }
+        updateWallpaperStyleLabel()
+    }
+
+    private fun updateWallpaperStyleLabel() {
+        val label = wallpaperStyleLabels.firstOrNull { it.first == prefs.wallpaperStyle }?.second ?: prefs.wallpaperStyle
+        findViewById<TextView?>(R.id.wallpaperStyleLabel)?.text = "Стиль: $label"
+    }
+
+    private fun showWallpaperStylePicker() {
+        AlertDialog.Builder(this).setTitle("Стиль и обои")
+            .setItems(wallpaperStyleLabels.map { it.second }.toTypedArray()) { _, which ->
+                val key = wallpaperStyleLabels[which].first
+                prefs.wallpaperStyle = key
+                if (key == "mono") applyMonochromeWallpaper(prefs.monoWallpaperStyle)
+                if (key == "system") {
+                    try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Обои")) } catch (_: Exception) {}
+                }
+                applyWallpaperStyle()
+                vibeWallpaperView?.resetUnlock()
+            }.show()
+    }
+
     private fun monochromeBitmap(style: Int): android.graphics.Bitmap {
         val dm = resources.displayMetrics
         val w = dm.widthPixels.coerceAtLeast(720)
@@ -2941,7 +3038,9 @@ class MainActivity : AppCompatActivity() {
                 @Suppress("DEPRECATION") wm.setBitmap(bmp)
             }
             prefs.monoWallpaperStyle = style
+            prefs.wallpaperStyle = "mono"
             wallpaperBlurView?.setImageBitmap(bmp)
+            applyWallpaperStyle()
             android.widget.Toast.makeText(this, "Обои установлены", android.widget.Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
             android.widget.Toast.makeText(this, "Не удалось установить обои", android.widget.Toast.LENGTH_SHORT).show()
@@ -2968,6 +3067,8 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         wm.setBitmap(bmp)
                     }
+                    prefs.wallpaperStyle = "system"
+                    applyWallpaperStyle()
                     android.widget.Toast.makeText(this, "Обои установлены", android.widget.Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     android.widget.Toast.makeText(this, "Не удалось установить обои", android.widget.Toast.LENGTH_SHORT).show()
@@ -3008,11 +3109,11 @@ class MainActivity : AppCompatActivity() {
             "ios_old" -> "iPhone (старая iOS)"; "ios26" -> "iPhone (iOS 26)"
             "ripple" -> "Ripple (отпечаток)"; "wave" -> "Волна"; "fire" -> "Огонь"; "ice" -> "Лёд"
             "samsung" -> "Samsung One UI"; "oneplus" -> "OnePlus"; "nothing" -> "Nothing"
-            "hyperos" -> "HyperOS"; "hyperos4" -> "HyperOS 4"
+            "hyperos" -> "HyperOS"; "hyperos4" -> "HyperOS 4"; "hyperos4b2" -> "HyperOS 4 beta 2"
             "miui13" -> "MIUI 13"; "oukitel" -> "Oukitel / Чистый Android"; "none" -> "Нет"; else -> prefs.unlockAnim
         }
         findViewById<TextView>(R.id.unlockAnimLabel).text = "Анимация разблокировки: $label"
-        val showOld = prefs.unlockAnim == "ios_old" || prefs.unlockAnim == "hyperos4"
+        val showOld = prefs.unlockAnim == "ios_old" || prefs.unlockAnim == "hyperos4" || prefs.unlockAnim == "hyperos4b2"
         findViewById<View?>(R.id.iosOldAnimSettings)?.isVisible = showOld
         findViewById<TextView?>(R.id.iosOldTopScaleLabel)?.text = "Масштаб верхних 3 рядов: ${prefs.iosOldTopScale}%"
         findViewById<TextView?>(R.id.iosOldBottomScaleLabel)?.text = "Масштаб нижних рядов: ${prefs.iosOldBottomScale}%"
@@ -3025,12 +3126,13 @@ class MainActivity : AppCompatActivity() {
             "ios_old" to "iPhone (старая iOS)", "ios26" to "iPhone (iOS 26)",
             "ripple" to "Ripple (отпечаток)", "wave" to "Волна", "fire" to "Огонь", "ice" to "Лёд",
             "samsung" to "Samsung One UI", "oneplus" to "OnePlus", "nothing" to "Nothing",
-            "hyperos" to "HyperOS", "hyperos4" to "HyperOS 4 (новая)",
+            "hyperos" to "HyperOS", "hyperos4" to "HyperOS 4 (новая)", "hyperos4b2" to "HyperOS 4 beta 2",
             "miui13" to "MIUI 13", "oukitel" to "Oukitel / Чистый Android", "none" to "Нет"
         )
         AlertDialog.Builder(this).setTitle("Анимация разблокировки")
             .setItems(opts.map { it.second }.toTypedArray()) { _, which ->
                 prefs.unlockAnim = opts[which].first
+                prefs.hyperos4Beta2 = prefs.unlockAnim == "hyperos4b2"
                 updateUnlockLabel()
             }.show()
     }
@@ -3293,6 +3395,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.catRowSound).setOnClickListener { showSettingsCategory("sound") }
         findViewById<View>(R.id.catRowTouch).setOnClickListener { showSettingsCategory("touch") }
         findViewById<View>(R.id.catRowDesktop).setOnClickListener { showSettingsCategory("desktop") }
+        findViewById<View>(R.id.catRowStyle).setOnClickListener { showSettingsCategory("style") }
         findViewById<View>(R.id.catRowLock).setOnClickListener { showSettingsCategory("lock") }
         findViewById<View>(R.id.catRowIsland).setOnClickListener { showSettingsCategory("island") }
         findViewById<View>(R.id.catRowAbout).setOnClickListener { showSettingsCategory("about") }
@@ -3452,6 +3555,7 @@ class MainActivity : AppCompatActivity() {
         R.id.catRowSound to "Звук",
         R.id.catRowTouch to "Касание",
         R.id.catRowDesktop to "Рабочий стол и обои",
+        R.id.catRowStyle to "Стиль и обои",
         R.id.catRowLock to "Экран блокировки / AOD",
         R.id.catRowAbout to "О лаунчере"
     )
@@ -3471,35 +3575,31 @@ class MainActivity : AppCompatActivity() {
 
     private fun decorateSettingsCategories() {
         val icons = listOf(
-            Triple(R.id.catRowAppearance, "🎨", 0xFF7C4DFF.toInt()),
-            Triple(R.id.catRowGlass, "💎", 0xFF29B6F6.toInt()),
-            Triple(R.id.catRowShade, "🔔", 0xFFFF7043.toInt()),
-            Triple(R.id.catRowThemes, "🌈", 0xFFEC407A.toInt()),
-            Triple(R.id.catRowAnimations, "⚡", 0xFFFFCA28.toInt()),
-            Triple(R.id.catRowHome, "🏠", 0xFF66BB6A.toInt()),
-            Triple(R.id.catRowDock, "▦", 0xFF26A69A.toInt()),
-            Triple(R.id.catRowScreen, "📱", 0xFF5C6BC0.toInt()),
-            Triple(R.id.catRowDrawer, "📦", 0xFF8D6E63.toInt()),
-            Triple(R.id.catRowPower, "🔋", 0xFF43A047.toInt()),
-            Triple(R.id.catRowSound, "🔊", 0xFFAB47BC.toInt()),
-            Triple(R.id.catRowTouch, "👆", 0xFF26C6DA.toInt()),
-            Triple(R.id.catRowDesktop, "🖼️", 0xFFEF5350.toInt()),
-            Triple(R.id.catRowLock, "🔒", 0xFF546E7A.toInt()),
-            Triple(R.id.catRowAbout, "ℹ️", 0xFF78909C.toInt())
+            Triple(R.id.catRowAppearance, "palette", 0xFFB388FF.toInt()),
+            Triple(R.id.catRowGlass, "glass", 0xFF82E9FF.toInt()),
+            Triple(R.id.catRowShade, "shade", 0xFFFFAB91.toInt()),
+            Triple(R.id.catRowThemes, "themes", 0xFFF48FB1.toInt()),
+            Triple(R.id.catRowAnimations, "anim", 0xFFFFD54F.toInt()),
+            Triple(R.id.catRowHome, "home", 0xFFA5D6A7.toInt()),
+            Triple(R.id.catRowDock, "dock", 0xFF80DEEA.toInt()),
+            Triple(R.id.catRowScreen, "screen", 0xFF9FA8DA.toInt()),
+            Triple(R.id.catRowDrawer, "drawer", 0xFFBCAAA4.toInt()),
+            Triple(R.id.catRowPower, "power", 0xFFAED581.toInt()),
+            Triple(R.id.catRowSound, "sound", 0xFFCE93D8.toInt()),
+            Triple(R.id.catRowTouch, "touch", 0xFF80DEEA.toInt()),
+            Triple(R.id.catRowDesktop, "desktop", 0xFFEF9A9A.toInt()),
+            Triple(R.id.catRowStyle, "style", 0xFFFFD180.toInt()),
+            Triple(R.id.catRowLock, "lock", 0xFFB0BEC5.toInt()),
+            Triple(R.id.catRowAbout, "about", 0xFFCFD8DC.toInt())
         )
-        icons.forEach { (id, emoji, color) ->
+        icons.forEach { (id, kind, color) ->
             val row = findViewById<LinearLayout?>(id) ?: return@forEach
             if (row.findViewWithTag<android.view.View>("catIcon") != null) return@forEach
-            val ic = TextView(this).apply {
+            val ic = VibeIconView(this).apply {
                 tag = "catIcon"
-                text = emoji
-                textSize = 17f
-                gravity = android.view.Gravity.CENTER
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(color)
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(12) }
+                this.kind = kind
+                tint = color
+                layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) }
             }
             row.addView(ic, 0)
         }
@@ -3538,6 +3638,7 @@ class MainActivity : AppCompatActivity() {
             "sound" to (R.id.catSound to "Звук"),
             "touch" to (R.id.catTouch to "Касание"),
             "desktop" to (R.id.catDesktop to "Рабочий стол и обои"),
+            "style" to (R.id.catStyle to "Стиль и обои"),
             "lock" to (R.id.catLock to "Экран блокировки / AOD"),
             "island" to (R.id.catIsland to "Dynamic Island"),
             "about" to (R.id.catAbout to "О лаунчере")
@@ -3553,13 +3654,15 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.87-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.88-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Горизонтальный режим и Vibe Duo удалены:.launcher всегда в портрете.
-                • Встроенные ч/б обои (градиент, полосы, кольца) — устанавливаются через разрешение SET_WALLPAPER.
-                • Отскок иконки после жеста домой с силой по свайпу.
-                • Контекстное меню иконки: цветные иконки, карточки и анимация появления.
-                • Настройки: учётная запись, поиск и цветные иконки категорий.
+                • Категория «Стиль и обои»: ColorOS-градиенты, 3D Луна, 3D Земля, пузырь Meizu, ч/б и системные.
+                • Луна/Земля реагируют на время суток; при разблокировке камера приближается к кратерам/горам.
+                • Жидкие фигуры на оверлее блокировки, раздвигаются при разблокировке; обои двигаются при смене страниц.
+                • Контекстное меню выплывает из иконки: иконка увеличивается, фон размывается, пункты нарисованы вручную.
+                • Удаление/уборка с стола: меню держится секунду, затем иконка взрывается. Волна при установке иконки.
+                • HyperOS 4 beta 2 — вторая версия анимации разблокировки.
+                • Отскок после жеста домой теперь ждёт возврата на рабочий стол.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3706,8 +3809,8 @@ class MainActivity : AppCompatActivity() {
         bar?.animate()?.translationYBy(-dp(6).toFloat())?.setDuration(80)?.withEndAction {
             bar.animate().translationY(0f).setDuration(120).start()
         }?.start()
-        // Bounce the last opened icon on the home screen, scaled by swipe force.
-        if (prefs.gestureBounce) root.postDelayed({ bounceHomeIconWithForce(strength) }, 130)
+        // Bounce after the launcher is actually back in front (see onResume).
+        if (prefs.gestureBounce) pendingGestureBounceForce = strength
         try {
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(home)
@@ -4654,7 +4757,7 @@ class MainActivity : AppCompatActivity() {
 
             val gridChildCount = gridRecycler.childCount
             val cols = (gridRecycler.layoutManager as? GridLayoutManager)?.spanCount?.coerceAtLeast(1) ?: 4
-            if ((anim == "ios_old" || anim == "ios26" || anim == "hyperos4") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if ((anim == "ios_old" || anim == "ios26" || anim == "hyperos4" || anim == "hyperos4b2") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val blurStart = 18f
                 val be = RenderEffect.createBlurEffect(blurStart, blurStart, Shader.TileMode.CLAMP)
                 homeContent.setRenderEffect(be); wallpaperBlurView?.setRenderEffect(be)
@@ -4725,6 +4828,34 @@ class MainActivity : AppCompatActivity() {
                                 .setStartDelay((row * 55L))
                                 .setDuration(460)
                                 .setInterpolator(DecelerateInterpolator(2.1f)).start()
+                        }
+                    }
+                    "hyperos4b2" -> {
+                        val row = if (idx < gridChildCount) idx / cols else (gridChildCount / cols) + 2
+                        val col = if (idx < gridChildCount) idx % cols else idx - gridChildCount
+                        val isDock = idx >= gridChildCount
+                        val d = resources.displayMetrics.density
+                        val speedF = ((100f / prefs.iosOldSpeed.coerceIn(40, 220)) * 0.82f).coerceIn(0.4f, 2.0f)
+                        val top = (prefs.iosOldTopScale.coerceIn(120, 400) / 100f) * 0.72f
+                        val bottom = (prefs.iosOldBottomScale.coerceIn(100, 180) / 100f)
+                        if (isDock) {
+                            v.alpha = 0f; v.scaleX = 1.05f; v.scaleY = 1.05f; v.translationY = 54f * d
+                            v.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                                .setStartDelay((300L * speedF + col * 24L).toLong())
+                                .setDuration((360L * speedF).toLong().coerceAtLeast(160L))
+                                .setInterpolator(OvershootInterpolator(1.1f)).start()
+                        } else {
+                            val scale = when (row) {
+                                0 -> top
+                                1 -> top * 0.9f + bottom * 0.1f
+                                2 -> top * 0.78f + bottom * 0.22f
+                                else -> bottom + (top - bottom) * (1f / (row + 1f)) * 0.2f
+                            }.coerceAtLeast(1f)
+                            v.alpha = 0f; v.scaleX = scale; v.scaleY = scale; v.translationY = 30f * d
+                            v.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                                .setStartDelay((row * 84L * speedF + col * 12L).toLong())
+                                .setDuration((420L * speedF).toLong().coerceAtLeast(200L))
+                                .setInterpolator(DecelerateInterpolator(2.6f)).start()
                         }
                     }
                     "hyperos4" -> {
@@ -5678,6 +5809,10 @@ class MainActivity : AppCompatActivity() {
                 overlay.isVisible = false
                 preview.isVisible = false
                 card.alpha = 1f; card.scaleX = 1f; card.scaleY = 1f
+                menuIconView?.animate()?.cancel()
+                menuIconView?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(180)
+                    ?.setInterpolator(DecelerateInterpolator(2f))?.start()
+                menuIconView = null
                 clearBlur()
                 if (appDrawer.isVisible) appDrawer.alpha = 1f
             }
@@ -5693,56 +5828,68 @@ class MainActivity : AppCompatActivity() {
         val title = TextView(this).apply {
             text = app.label
             setTextColor(0xFFFFFFFF.toInt())
-            textSize = 14f
-            setPadding(dp(12), dp(10), dp(12), dp(6))
+            textSize = 16f
+            setPadding(dp(16), dp(14), dp(16), dp(10))
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
         card.addView(title)
 
+        menuIconView = view
+        view.animate().cancel()
+        view.pivotX = view.width / 2f; view.pivotY = view.height / 2f
+        view.animate().scaleX(1.18f).scaleY(1.18f).setDuration(260)
+            .setInterpolator(OvershootInterpolator(1.6f)).start()
+
         val menuColors = intArrayOf(
-            0xFF7C4DFF.toInt(), 0xFF29B6F6.toInt(), 0xFFFF7043.toInt(), 0xFF66BB6A.toInt(),
-            0xFFEC407A.toInt(), 0xFFFFCA28.toInt(), 0xFF26A69A.toInt(), 0xFF5C6BC0.toInt()
+            0xFFB388FF.toInt(), 0xFF82E9FF.toInt(), 0xFFFFAB91.toInt(), 0xFFA5D6A7.toInt(),
+            0xFFF48FB1.toInt(), 0xFFFFD54F.toInt(), 0xFF80DEEA.toInt(), 0xFF9FA8DA.toInt()
         )
-        fun addOption(label: String, danger: Boolean = false, action: () -> Unit) {
-            val emoji = when {
-                label.contains("Открыть") -> "📂"
-                label.contains("Переименовать") -> "✏️"
-                label.contains("Размер") -> "📐"
-                label.contains("страницу") || label.contains("На страницу") -> "↔️"
-                label.contains("Переместить") -> "✥"
-                label.contains("Иконку") || label.contains("иконки") -> "🖼️"
-                label.contains("анимац") || label.contains("Анимац") -> "✨"
-                label.contains("Стиль") -> "🎛️"
-                label.contains("Убрать") -> "👁️"
-                label.contains("Удалить") -> "🗑️"
-                else -> "•"
+        fun addOption(label: String, danger: Boolean = false, delayMs: Long = 0L, action: () -> Unit) {
+            val kind = when {
+                label.contains("Открыть") -> "folder"
+                label.contains("Переименовать") -> "rename"
+                label.contains("Размер") -> "size"
+                label.contains("страницу") || label.contains("На страницу") -> "page"
+                label.contains("Переместить") -> "move"
+                label.contains("Иконку") || label.contains("иконки") -> "style"
+                label.contains("анимац") || label.contains("Анимац") -> "magic"
+                label.contains("Стиль") -> "style"
+                label.contains("Убрать") -> "close"
+                label.contains("Удалить") -> "trash"
+                else -> "style"
             }
-            val color = menuColors[Math.floorMod(label.hashCode(), menuColors.size)]
+            val color = if (danger) 0xFFFF8A80.toInt() else menuColors[Math.floorMod(label.hashCode(), menuColors.size)]
             val tv = TextView(this).apply {
                 text = label
                 setTextColor(if (danger) 0xFFFF8A80.toInt() else 0xFFFFFFFF.toInt())
-                textSize = 14f
+                textSize = 15f
             }
-            val badge = TextView(this).apply {
-                text = emoji
-                textSize = 13f
-                gravity = android.view.Gravity.CENTER
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(if (danger) 0xFFE53935.toInt() else color)
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(10) }
+            val badge = VibeIconView(this).apply {
+                this.kind = kind
+                tint = color
+                ghost = true
+                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(12) }
             }
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                minimumHeight = dp(52)
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = dp(12).toFloat()
+                    cornerRadius = dp(14).toFloat()
                     setColor(if (danger) 0x1AFF5252 else 0x14FFFFFF)
                 }
                 isClickable = true; isFocusable = true
-                setOnClickListener { closeMenu(false); action() }
+                setOnClickListener {
+                    if (delayMs > 0L) {
+                        isPressed = false
+                        animate().scaleX(0.97f).scaleY(0.97f).setDuration(90)
+                            .withEndAction { animate().scaleX(1f).scaleY(1f).setDuration(110).start() }.start()
+                        root.postDelayed({ closeMenu(false); action() }, delayMs)
+                    } else {
+                        closeMenu(false); action()
+                    }
+                }
                 addView(badge)
                 addView(tv)
             }
@@ -5755,7 +5902,7 @@ class MainActivity : AppCompatActivity() {
             addOption("Переименовать") { renameFolderDialog(fid) }
             addOption("Размер / вид папки") { showFolderTypePicker(fid) }
             addOption("На страницу...") { showPageManager(app.key) }
-            addOption("Удалить папку", danger = true) {
+            addOption("Удалить папку", danger = true, delayMs = 1000L) {
                 val keys = folders[fid].orEmpty()
                 folders.remove(fid); folderNames.remove(fid); folderTypes.remove(fid); saveFoldersToPrefs()
                 gridAdapter.removeByKey(app.key)
@@ -5781,14 +5928,14 @@ class MainActivity : AppCompatActivity() {
                 addOption("Стиль иконки настроек") { showSettingsIconStylePicker() }
             }
             if (!fromDrawer) {
-                addOption("Убрать с рабочего стола") {
+                addOption("Убрать с рабочего стола", delayMs = 1000L) {
                     animateShatter(view) {
                         if (fromDock != null) dockApps[fromDock] = null else gridAdapter.removeByKey(app.key)
                         renderDock(); persistLayout(); updatePageIndicator()
                     }
                 }
             }
-            addOption("Удалить с телефона", danger = true) {
+            addOption("Удалить с телефона", danger = true, delayMs = 1000L) {
                 try {
                     val uri = android.net.Uri.parse("package:${app.packageName}")
                     val i = Intent(Intent.ACTION_DELETE, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -5849,7 +5996,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (prefs.blurEnabled && !prefs.powerSaving && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val be = RenderEffect.createBlurEffect(30f,30f, Shader.TileMode.CLAMP); homeContent.setRenderEffect(be); wallpaperBlurView?.setRenderEffect(be)
+            val be = RenderEffect.createBlurEffect(30f,30f, Shader.TileMode.CLAMP); homeContent.setRenderEffect(be); wallpaperBlurView?.setRenderEffect(be); vibeWallpaperView?.setRenderEffect(be)
             if (appDrawer.isVisible) appDrawer.alpha = 0.7f
         }
         return true
@@ -6098,7 +6245,39 @@ class MainActivity : AppCompatActivity() {
         val p = pages[page]
         val slot = if (preferred in 0 until pageSize && p[preferred] == null) preferred else p.indexOfFirst { it == null }
         if (slot >= 0) p[slot] = app else placeOverflowOnNextPage(app)
-        if (page == currentPageIndex) gridAdapter.submitApps(pages[page])
+        if (page == currentPageIndex) {
+            gridAdapter.submitApps(pages[page])
+            gridRecycler.post { animatePlacementWave(app.key) }
+        }
+    }
+
+    private fun animatePlacementWave(key: String) {
+        val target = findIconViewByKey(key) ?: return
+        val loc = IntArray(2); target.getLocationOnScreen(loc)
+        val cx = loc[0] + target.width / 2f
+        val cy = loc[1] + target.height / 2f
+        for (i in 0 until gridRecycler.childCount) {
+            val v = gridRecycler.getChildAt(i) ?: continue
+            if (v === target) {
+                v.animate().cancel()
+                v.scaleX = 0.84f; v.scaleY = 0.84f
+                v.animate().scaleX(1f).scaleY(1f).setDuration(340)
+                    .setInterpolator(OvershootInterpolator(1.7f)).start()
+                continue
+            }
+            val l = IntArray(2); v.getLocationOnScreen(l)
+            val dx = l[0] + v.width / 2f - cx
+            val dy = l[1] + v.height / 2f - cy
+            val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+            if (dist > resources.displayMetrics.density * 260f) continue
+            v.animate().cancel()
+            v.translationY = -8f
+            v.animate().scaleX(1.05f).scaleY(1.05f).translationY(0f)
+                .setStartDelay((dist / 8f).toLong().coerceAtMost(180L))
+                .setDuration(280).setInterpolator(OvershootInterpolator(1.2f))
+                .withEndAction { v.animate().scaleX(1f).scaleY(1f).setDuration(160).start() }
+                .start()
+        }
     }
 
     private fun firstEmptySlot(page: Int): Int {
@@ -6863,9 +7042,11 @@ class MainActivity : AppCompatActivity() {
                 val eff = RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP)
                 homeContent.setRenderEffect(eff)
                 wallpaperBlurView?.setRenderEffect(eff)
+                vibeWallpaperView?.setRenderEffect(eff)
             } else {
                 homeContent.setRenderEffect(null)
                 wallpaperBlurView?.setRenderEffect(null)
+                vibeWallpaperView?.setRenderEffect(null)
             }
         }
     }
