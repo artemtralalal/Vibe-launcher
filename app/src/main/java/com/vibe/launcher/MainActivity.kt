@@ -27,6 +27,7 @@ import com.vibe.launcher.BuildConfig
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -254,6 +255,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT } catch (_: Exception) {}
         try { androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false) } catch (_: Exception) {}
         setContentView(R.layout.activity_main)
 
@@ -344,7 +346,6 @@ class MainActivity : AppCompatActivity() {
         try { appWidgetHost?.startListening() } catch (_: Exception) {}
         updateGestureOverlayService()
         updateSidebarUi()
-        updateDuoFab()
         try {
             if (android.os.Build.VERSION.SDK_INT >= 33) {
                 registerReceiver(shadeReceiver, android.content.IntentFilter("com.vibe.launcher.SHADE_CHANGED"), android.content.Context.RECEIVER_NOT_EXPORTED)
@@ -388,15 +389,12 @@ class MainActivity : AppCompatActivity() {
                 persistLayoutForMode(lastLayoutMode)
                 loadLayoutForMode(newMode)
                 lastLayoutMode = newMode
-                val pending = prefs.duoPendingOrientation
-                val isLand = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-                if ((pending == "landscape" && isLand) || (pending == "portrait" && !isLand)) prefs.duoPendingOrientation = ""
                 val flash = View(this)
-                flash.setBackgroundColor(if (prefs.duoModeEnabled) 0xFF0A1020.toInt() else 0xFF000000.toInt())
+                flash.setBackgroundColor(0xFF000000.toInt())
                 flash.alpha = 0f
                 root.addView(flash, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 flash.animate().alpha(1f).setDuration(140).withEndAction {
-                    applyOrientationLayout(); renderDock(); renderCurrentPage(); applyVisualStyle(); applyDrawerLayout(); applyFullscreenMode(); updateDuoFab(); updateSidebarUi()
+                    applyOrientationLayout(); renderDock(); renderCurrentPage(); applyVisualStyle(); applyDrawerLayout(); applyFullscreenMode(); updateSidebarUi()
                     flash.animate().alpha(0f).setDuration(260).withEndAction { try { root.removeView(flash) } catch (_: Exception) {} }.start()
                 }.start()
                 return
@@ -1399,6 +1397,10 @@ class MainActivity : AppCompatActivity() {
         bindSeek(findViewById(R.id.closeTySeek), prefs.closeArcHeight.toInt(), 0, 600) { prefs.closeArcHeight = it.toFloat() }
         bindSeek(findViewById(R.id.overshootSeek), (prefs.closeOvershoot * 100).toInt(), 0, 150) {
             prefs.closeOvershoot = it / 100f
+        }
+        findViewById<SwitchMaterial?>(R.id.gestureBounceSwitch)?.apply {
+            isChecked = prefs.gestureBounce
+            setOnCheckedChangeListener { _, c -> prefs.gestureBounce = c }
         }
 
         findViewById<SwitchMaterial>(R.id.newCloseAnimSwitch).apply {
@@ -2863,15 +2865,87 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openWallpaperPicker() {
-        val opts = arrayOf("Выбрать из галереи", "Системный выбор обоев", "Живые обои")
-        AlertDialog.Builder(this).setTitle("Обои")
+        val opts = arrayOf(
+            "Ч/Б градиент", "Ч/Б полосы", "Ч/Б кольца",
+            "Выбрать из галереи", "Системный выбор обоев", "Живые обои"
+        )
+        AlertDialog.Builder(this).setTitle("Обои Vibe")
             .setItems(opts) { _, which ->
                 when (which) {
-                    0 -> try { wallpaperPickLauncher.launch("image/*") } catch (_: Exception) {}
-                    1 -> try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Обои")) } catch (_: Exception) {}
-                    2 -> try { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) } catch (_: Exception) {}
+                    0, 1, 2 -> applyMonochromeWallpaper(which)
+                    3 -> try { wallpaperPickLauncher.launch("image/*") } catch (_: Exception) {}
+                    4 -> try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Обои")) } catch (_: Exception) {}
+                    5 -> try { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) } catch (_: Exception) {}
                 }
             }.show()
+    }
+
+    private fun monochromeBitmap(style: Int): android.graphics.Bitmap {
+        val dm = resources.displayMetrics
+        val w = dm.widthPixels.coerceAtLeast(720)
+        val h = dm.heightPixels.coerceAtLeast(1280)
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        when (style) {
+            1 -> {
+                c.drawColor(0xFF000000.toInt())
+                p.style = android.graphics.Paint.Style.STROKE
+                p.strokeWidth = 70f
+                p.color = 0xFFFFFFFF.toInt()
+                var x = -h
+                while (x < w + h) {
+                    c.drawLine(x.toFloat(), 0f, (x + h).toFloat(), h.toFloat(), p)
+                    x += 190
+                }
+            }
+            2 -> {
+                c.drawColor(0xFF050505.toInt())
+                p.style = android.graphics.Paint.Style.STROKE
+                val r = maxOf(w, h) * 0.09f
+                var i = 0
+                var radius = r * 0.7f
+                while (radius < maxOf(w, h) * 0.95f) {
+                    p.color = if (i % 2 == 0) 0xFFFFFFFF.toInt() else 0xFF777777.toInt()
+                    p.strokeWidth = r * 0.18f
+                    c.drawCircle(w / 2f, h / 2f, radius, p)
+                    radius += r
+                    i++
+                }
+            }
+            else -> {
+                p.shader = android.graphics.LinearGradient(
+                    0f, 0f, w * 0.25f, h.toFloat(),
+                    intArrayOf(0xFF000000.toInt(), 0xFF5A5A5A.toInt(), 0xFFFFFFFF.toInt(), 0xFF0A0A0A.toInt()),
+                    floatArrayOf(0f, 0.36f, 0.62f, 1f),
+                    android.graphics.Shader.TileMode.CLAMP
+                )
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.shader = null
+                p.color = 0x22FFFFFF
+                c.drawCircle(w * 0.78f, h * 0.24f, w * 0.22f, p)
+                p.color = 0x14FFFFFF
+                c.drawCircle(w * 0.18f, h * 0.72f, w * 0.30f, p)
+            }
+        }
+        return bmp
+    }
+
+    private fun applyMonochromeWallpaper(style: Int) {
+        try {
+            val bmp = monochromeBitmap(style)
+            val wm = WallpaperManager.getInstance(this)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                wm.setBitmap(bmp, null, true, WallpaperManager.FLAG_SYSTEM)
+            } else {
+                @Suppress("DEPRECATION") wm.setBitmap(bmp)
+            }
+            prefs.monoWallpaperStyle = style
+            wallpaperBlurView?.setImageBitmap(bmp)
+            android.widget.Toast.makeText(this, "Обои установлены", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(this, "Не удалось установить обои", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun showWallpaperTargetDialog(uri: android.net.Uri) {
@@ -3200,13 +3274,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupSettingsNavigation() {
         findViewById<View>(R.id.settingsBackBtn).setOnClickListener { showSettingsMain() }
+        findViewById<View>(R.id.accountCard).setOnClickListener { showAccountDialog() }
+        findViewById<EditText?>(R.id.settingsSearch)?.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { applySettingsSearch(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
         findViewById<View>(R.id.catRowAppearance).setOnClickListener { showSettingsCategory("appearance") }
         findViewById<View>(R.id.catRowGlass).setOnClickListener { showSettingsCategory("glass") }
         findViewById<View>(R.id.catRowShade).setOnClickListener { showSettingsCategory("shade") }
         findViewById<View>(R.id.catRowThemes).setOnClickListener { showSettingsCategory("themes") }
         findViewById<View>(R.id.catRowAnimations).setOnClickListener { showSettingsCategory("animations") }
         findViewById<View>(R.id.catRowHome).setOnClickListener { showSettingsCategory("home") }
-        findViewById<View>(R.id.catRowDuo).setOnClickListener { showSettingsCategory("duo") }
         findViewById<View>(R.id.catRowDock).setOnClickListener { showSettingsCategory("dock") }
         findViewById<View>(R.id.catRowScreen).setOnClickListener { showSettingsCategory("screen") }
         findViewById<View>(R.id.catRowDrawer).setOnClickListener { showSettingsCategory("drawer") }
@@ -3219,6 +3298,30 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.catRowAbout).setOnClickListener { showSettingsCategory("about") }
     }
 
+    private fun showAccountDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Учётная запись Vibe")
+            .setMessage("Локальный профиль.launcher\nИмя: ${prefs.accountName}\n\nНастройки и расположение иконок сохраняются на этом устройстве.")
+            .setPositiveButton("Изменить имя") { _, _ ->
+                val edit = EditText(this).apply {
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT
+                    setText(prefs.accountName)
+                    setSelection(text.length)
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("Имя профиля")
+                    .setView(edit)
+                    .setPositiveButton("Сохранить") { _, _ ->
+                        prefs.accountName = edit.text.toString().trim().ifEmpty { "Гость" }
+                        updateAccountUi()
+                    }
+                    .setNegativeButton("Отмена", null)
+                    .show()
+            }
+            .setNegativeButton("Закрыть", null)
+            .show()
+    }
+
     private fun closeSettingsOverlay() {
         val intensity = (prefs.settingsGearSpin.coerceIn(0, 300) / 100f)
         try {
@@ -3228,63 +3331,6 @@ class MainActivity : AppCompatActivity() {
             if (intensity > 0f) btn?.animate()?.rotationBy(360f * intensity)?.setDuration((420f / intensity.coerceAtLeast(0.4f)).toLong().coerceIn(250L, 900L))?.setInterpolator(DecelerateInterpolator(2f))?.withEndAction { btn.rotation = 0f }?.start()
         } catch (_: Exception) {}
         settingsOverlay.isVisible = false
-    }
-
-    private fun updateDuoFab() {
-        val fab = findViewById<TextView?>(R.id.duoFab) ?: return
-        val show = prefs.duoModeEnabled
-        fab.isVisible = show
-        if (!show) return
-        val d = resources.displayMetrics.density
-        val size = (prefs.duoFabSize * d).toInt()
-        val lp = (fab.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(size, size)
-        lp.width = size; lp.height = size
-        lp.gravity = android.view.Gravity.TOP or android.view.Gravity.START
-        lp.leftMargin = (prefs.duoFabX * d).toInt().coerceAtLeast(0)
-        lp.topMargin = (prefs.duoFabY * d).toInt().coerceAtLeast(0)
-        fab.layoutParams = lp
-        fab.alpha = prefs.duoFabAlpha / 100f
-        fab.background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
-            setColor(0x66FFFFFF)
-            setStroke((1*d).toInt(), 0x99FFFFFF.toInt())
-        }
-        fab.setOnClickListener { showDuoMenu() }
-        fab.setOnLongClickListener {
-            android.widget.Toast.makeText(this, "Перетащи кружок Vibe Duo", android.widget.Toast.LENGTH_SHORT).show(); true
-        }
-        fab.setOnTouchListener(object : View.OnTouchListener {
-            var dx = 0f
-            var dy = 0f
-            var moved = false
-            override fun onTouch(v: View, ev: android.view.MotionEvent): Boolean {
-                val lp2 = v.layoutParams as? FrameLayout.LayoutParams ?: return false
-                when (ev.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> { dx = ev.rawX - lp2.leftMargin; dy = ev.rawY - lp2.topMargin; moved=false; return false }
-                    android.view.MotionEvent.ACTION_MOVE -> {
-                        val nx = (ev.rawX - dx).toInt(); val ny = (ev.rawY - dy).toInt()
-                        if (kotlin.math.abs(nx-lp2.leftMargin) > 6 || kotlin.math.abs(ny-lp2.topMargin) > 6) moved=true
-                        if (moved) { lp2.leftMargin = nx.coerceIn(0, (root.width-size).coerceAtLeast(0)); lp2.topMargin = ny.coerceIn(0, (root.height-size).coerceAtLeast(0)); v.layoutParams = lp2; return true }
-                    }
-                    android.view.MotionEvent.ACTION_UP -> { if (moved) { prefs.duoFabX = (lp2.leftMargin/d).toInt(); prefs.duoFabY = (lp2.topMargin/d).toInt(); return true } }
-                }
-                return false
-            }
-        })
-    }
-
-    private fun showDuoMenu() {
-        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val title = if (landscape) "Развернуть экран" else "Сложить экран"
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Vibe Duo Mode")
-            .setMessage(if (landscape) "Переверните устройство в вертикальное положение после подтверждения." else "Переверните устройство в горизонтальное положение после подтверждения.")
-            .setPositiveButton(title) { _, _ ->
-                prefs.duoPendingOrientation = if (landscape) "portrait" else "landscape"
-                android.widget.Toast.makeText(this, if (landscape) "Переверните устройство в вертикальное положение" else "Переверните устройство в горизонтальное положение", android.widget.Toast.LENGTH_LONG).show()
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
     }
 
     private fun isNotificationAccessEnabled(): Boolean {
@@ -3345,33 +3391,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button?>(R.id.shadeOpenNotifAccessBtn)?.setOnClickListener {
             try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) {}
         }
-        findViewById<com.google.android.material.switchmaterial.SwitchMaterial?>(R.id.duoModeSwitch)?.apply { isChecked = prefs.duoModeEnabled; setOnCheckedChangeListener { _, c -> prefs.duoModeEnabled = c; updateDuoFab() } }
-        findViewById<SeekBar?>(R.id.duoFabSizeSeek)?.apply {
-            max = 60; progress = (prefs.duoFabSize - 36).coerceIn(0,60)
-            findViewById<TextView?>(R.id.duoFabSizeLabel)?.text = "Размер кнопки: ${prefs.duoFabSize}dp"
-            setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) { prefs.duoFabSize = p + 36; findViewById<TextView?>(R.id.duoFabSizeLabel)?.text = "Размер кнопки: ${prefs.duoFabSize}dp"; updateDuoFab() } }
-                override fun onStartTrackingTouch(s: SeekBar?) {}
-                override fun onStopTrackingTouch(s: SeekBar?) {}
-            })
-        }
-        findViewById<SeekBar?>(R.id.duoFabAlphaSeek)?.apply {
-            max = 80; progress = (prefs.duoFabAlpha - 20).coerceIn(0,80)
-            findViewById<TextView?>(R.id.duoFabAlphaLabel)?.text = "Прозрачность кнопки: ${prefs.duoFabAlpha}%"
-            setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) { prefs.duoFabAlpha = p + 20; findViewById<TextView?>(R.id.duoFabAlphaLabel)?.text = "Прозрачность кнопки: ${prefs.duoFabAlpha}%"; updateDuoFab() } }
-                override fun onStartTrackingTouch(s: SeekBar?) {}
-                override fun onStopTrackingTouch(s: SeekBar?) {}
-            })
-        }
-        findViewById<Button?>(R.id.duoFabEdgeBtn)?.apply {
-            text = "Край: ${prefs.duoFabEdge}"
-            setOnClickListener {
-                val opts = listOf("left","right","top","bottom")
-                val i = (opts.indexOf(prefs.duoFabEdge) + 1) % opts.size
-                prefs.duoFabEdge = opts[i]; text = "Край: ${prefs.duoFabEdge}"; updateDuoFab()
-            }
-        }
     }
 
     private var shadeTouchY = 0f
@@ -3419,30 +3438,90 @@ class MainActivity : AppCompatActivity() {
         overlay.animate().alpha(0f).setDuration(180).withEndAction { overlay.isVisible = false; overlay.alpha = 1f }.start()
     }
 
+    private val settingsCategoryRows = listOf(
+        R.id.catRowAppearance to "Внешний вид",
+        R.id.catRowGlass to "Liquid Glass",
+        R.id.catRowShade to "Шторка уведомлений",
+        R.id.catRowThemes to "Темы",
+        R.id.catRowAnimations to "Анимации",
+        R.id.catRowHome to "Рабочий стол",
+        R.id.catRowDock to "Док-бар",
+        R.id.catRowScreen to "Экран",
+        R.id.catRowDrawer to "Меню приложений",
+        R.id.catRowPower to "Энергосбережение",
+        R.id.catRowSound to "Звук",
+        R.id.catRowTouch to "Касание",
+        R.id.catRowDesktop to "Рабочий стол и обои",
+        R.id.catRowLock to "Экран блокировки / AOD",
+        R.id.catRowAbout to "О лаунчере"
+    )
+
     private fun showSettingsMain() {
-        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val main = findViewById<View>(R.id.settingsMain)
         val detail = findViewById<View>(R.id.settingsDetail)
         if (prefs.glassEnabled) { GlassEffect.apply(main, prefs, 20f); GlassEffect.apply(detail, prefs, 20f) }
-        if (landscape) {
-            main.isVisible = true; detail.isVisible = true
-            (main.layoutParams as FrameLayout.LayoutParams).apply { width = (resources.displayMetrics.widthPixels * 0.36f).toInt(); height = FrameLayout.LayoutParams.MATCH_PARENT; gravity = android.view.Gravity.START }
-            (detail.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = (resources.displayMetrics.widthPixels * 0.36f).toInt(); gravity = android.view.Gravity.START }
-            findViewById<View>(R.id.settingsBackBtn).isVisible = false
-        } else {
-            main.isVisible = true; detail.isVisible = false
-            (main.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.NO_GRAVITY }
-            (detail.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.NO_GRAVITY }
-            findViewById<View>(R.id.settingsBackBtn).isVisible = true
+        main.isVisible = true; detail.isVisible = false
+        (main.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.NO_GRAVITY }
+        (detail.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.NO_GRAVITY }
+        findViewById<View>(R.id.settingsBackBtn).isVisible = true
+        decorateSettingsCategories()
+        updateAccountUi()
+        applySettingsSearch(findViewById<EditText?>(R.id.settingsSearch)?.text?.toString().orEmpty())
+    }
+
+    private fun decorateSettingsCategories() {
+        val icons = listOf(
+            Triple(R.id.catRowAppearance, "🎨", 0xFF7C4DFF.toInt()),
+            Triple(R.id.catRowGlass, "💎", 0xFF29B6F6.toInt()),
+            Triple(R.id.catRowShade, "🔔", 0xFFFF7043.toInt()),
+            Triple(R.id.catRowThemes, "🌈", 0xFFEC407A.toInt()),
+            Triple(R.id.catRowAnimations, "⚡", 0xFFFFCA28.toInt()),
+            Triple(R.id.catRowHome, "🏠", 0xFF66BB6A.toInt()),
+            Triple(R.id.catRowDock, "▦", 0xFF26A69A.toInt()),
+            Triple(R.id.catRowScreen, "📱", 0xFF5C6BC0.toInt()),
+            Triple(R.id.catRowDrawer, "📦", 0xFF8D6E63.toInt()),
+            Triple(R.id.catRowPower, "🔋", 0xFF43A047.toInt()),
+            Triple(R.id.catRowSound, "🔊", 0xFFAB47BC.toInt()),
+            Triple(R.id.catRowTouch, "👆", 0xFF26C6DA.toInt()),
+            Triple(R.id.catRowDesktop, "🖼️", 0xFFEF5350.toInt()),
+            Triple(R.id.catRowLock, "🔒", 0xFF546E7A.toInt()),
+            Triple(R.id.catRowAbout, "ℹ️", 0xFF78909C.toInt())
+        )
+        icons.forEach { (id, emoji, color) ->
+            val row = findViewById<LinearLayout?>(id) ?: return@forEach
+            if (row.findViewWithTag("catIcon") != null) return@forEach
+            val ic = TextView(this).apply {
+                tag = "catIcon"
+                text = emoji
+                textSize = 17f
+                gravity = android.view.Gravity.CENTER
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(color)
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(12) }
+            }
+            row.addView(ic, 0)
         }
-        listOf(R.id.catAppearance, R.id.catGlass, R.id.catShade, R.id.catThemes, R.id.catAnimations, R.id.catHome, R.id.catDuo, R.id.catDock, R.id.catScreen, R.id.catDrawer, R.id.catPower, R.id.catSound, R.id.catTouch, R.id.catDesktop, R.id.catLock, R.id.catIsland, R.id.catAbout).forEach {
-            findViewById<View?>(it)?.isVisible = landscape && it == R.id.catAppearance
+    }
+
+    private fun updateAccountUi() {
+        val name = prefs.accountName
+        findViewById<TextView?>(R.id.accountNameText)?.text = name
+        findViewById<TextView?>(R.id.accountAvatar)?.text = name.trim().take(1).uppercase()
+    }
+
+    private fun applySettingsSearch(query: String) {
+        val q = query.trim()
+        settingsCategoryRows.forEach { (id, title) ->
+            val row = findViewById<View?>(id) ?: return@forEach
+            row.isVisible = q.isEmpty() || title.contains(q, ignoreCase = true) || findViewById<LinearLayout?>(id)?.let { r ->
+                (0 until r.childCount).any { i -> (r.getChildAt(i) as? TextView)?.text?.toString()?.contains(q, ignoreCase = true) == true }
+            } == true
         }
-        if (landscape) findViewById<TextView>(R.id.settingsDetailTitle).text = "Внешний вид"
     }
 
     private fun showSettingsCategory(cat: String) {
-        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val main = findViewById<View>(R.id.settingsMain)
         val detail = findViewById<View>(R.id.settingsDetail)
         val map = mapOf(
@@ -3452,7 +3531,6 @@ class MainActivity : AppCompatActivity() {
             "themes" to (R.id.catThemes to "Темы"),
             "animations" to (R.id.catAnimations to "Анимации"),
             "home" to (R.id.catHome to "Рабочий стол"),
-            "duo" to (R.id.catDuo to "Vibe Duo Mode"),
             "dock" to (R.id.catDock to "Док-бар"),
             "screen" to (R.id.catScreen to "Экран"),
             "drawer" to (R.id.catDrawer to "Меню приложений"),
@@ -3464,16 +3542,9 @@ class MainActivity : AppCompatActivity() {
             "island" to (R.id.catIsland to "Dynamic Island"),
             "about" to (R.id.catAbout to "О лаунчере")
         )
-        if (landscape) {
-            main.isVisible = true; detail.isVisible = true
-            (main.layoutParams as FrameLayout.LayoutParams).apply { width = (resources.displayMetrics.widthPixels * 0.36f).toInt(); height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.START }
-            (detail.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = (resources.displayMetrics.widthPixels * 0.36f).toInt(); gravity = android.view.Gravity.START }
-            findViewById<View>(R.id.settingsBackBtn).isVisible = false
-        } else {
-            main.isVisible = false; detail.isVisible = true
-            (detail.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.NO_GRAVITY }
-            findViewById<View>(R.id.settingsBackBtn).isVisible = true
-        }
+        main.isVisible = false; detail.isVisible = true
+        (detail.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.NO_GRAVITY }
+        findViewById<View>(R.id.settingsBackBtn).isVisible = true
         map.forEach { (k, v) -> findViewById<View?>(v.first)?.isVisible = k == cat }
         findViewById<TextView?>(R.id.settingsDetailTitle)?.text = map[cat]?.second ?: "Настройки"
         if (cat == "about") updateAboutInfo()
@@ -3482,11 +3553,13 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.85-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.86-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Исправлен краш компиляции 1.84-beta (Duo FAB touch + Launchpad context).
-                • Landscape: свайп вверх открывает Launchpad, кнопка drawer скрыта.
-                • Продолжается работа: Dock 7+Launchpad, фото-виджеты, стек виджетов, Liquid Glass fix, стабильность поворота.
+                • Горизонтальный режим и Vibe Duo удалены:.launcher всегда в портрете.
+                • Встроенные ч/б обои (градиент, полосы, кольца) — устанавливаются через разрешение SET_WALLPAPER.
+                • Отскок иконки после жеста домой с силой по свайпу.
+                • Контекстное меню иконки: цветные иконки, карточки и анимация появления.
+                • Настройки: учётная запись, поиск и цветные иконки категорий.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3625,16 +3698,44 @@ class MainActivity : AppCompatActivity() {
             }.setNeutralButton("Отмена", null).show()
     }
 
-    private fun performHomeGesture() {
+    private var gestureBarDownAt = 0L
+
+    private fun performHomeGesture(strength: Float = 0.5f) {
         // Simple home gesture: animate up and return to home state
         val bar = findViewById<View?>(R.id.gestureBar)
         bar?.animate()?.translationYBy(-dp(6).toFloat())?.setDuration(80)?.withEndAction {
             bar.animate().translationY(0f).setDuration(120).start()
         }?.start()
+        // Bounce the last opened icon on the home screen, scaled by swipe force.
+        if (prefs.gestureBounce) root.postDelayed({ bounceHomeIconWithForce(strength) }, 130)
         try {
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(home)
         } catch (_: Exception) {}
+    }
+
+    private fun bounceHomeIconWithForce(strength: Float) {
+        if (settingsOverlay.isVisible || appDrawer.isVisible) return
+        val view = lastLaunchKey?.let { findIconViewByKey(it) }
+            ?: (0 until gridRecycler.childCount).map { gridRecycler.getChildAt(it) }.firstOrNull { it != null && it.alpha > 0f }
+            ?: return
+        val force = strength.coerceIn(0.15f, 1.5f)
+        view.animate().cancel()
+        val squash = 1f - 0.16f * force
+        val lift = dp(8) * force
+        view.scaleX = squash; view.scaleY = squash
+        view.translationY = lift.toFloat()
+        view.pivotX = view.width / 2f; view.pivotY = view.height / 2f
+        view.animate()
+            .scaleX(1f + 0.10f * force).scaleY(1f + 0.10f * force)
+            .translationY(0f)
+            .setDuration((240 + 90 * force).toLong())
+            .setInterpolator(OvershootInterpolator(1.2f + force * 1.4f))
+            .withEndAction {
+                view.animate().scaleX(1f).scaleY(1f).setDuration((110 + 60 * force).toLong())
+                    .setInterpolator(DecelerateInterpolator(2.2f)).start()
+            }
+            .start()
     }
 
     private fun setupGestures() {
@@ -3665,6 +3766,7 @@ class MainActivity : AppCompatActivity() {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     v.tag = floatArrayOf(ev.rawX, ev.rawY, v.translationY)
+                    gestureBarDownAt = android.os.SystemClock.uptimeMillis()
                     v.animate().cancel(); v.alpha = 0.95f
                     gestureBarHandler.removeCallbacks(gestureBarFadeRunnable)
                     gestureHoldRunnable?.let { gestureBarHandler.removeCallbacks(it) }
@@ -3716,7 +3818,10 @@ class MainActivity : AppCompatActivity() {
                     } else if (dy > 60 * d) {
                         hideGestureRecentsPanel()
                         v.animate().translationY(arr?.getOrNull(2) ?: 0f).translationX(baseTx).scaleX(1f).scaleY(1f).setDuration(180).start()
-                        performHomeGesture()
+                        val elapsed = (android.os.SystemClock.uptimeMillis() - gestureBarDownAt).coerceAtLeast(16L)
+                        val velocity = dy / elapsed.toFloat() * 1000f
+                        val force = ((dy / (180f * d)) + (velocity / (2400f * d))).coerceIn(0.2f, 1.5f)
+                        performHomeGesture(force)
                     } else {
                         if (gestureRecentsShown && dy < 24 * d) { /* keep */ } else hideGestureRecentsPanel()
                         v.animate().translationY(arr?.getOrNull(2) ?: 0f).translationX(baseTx).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(DecelerateInterpolator(1.8f)).start()
@@ -3898,10 +4003,8 @@ class MainActivity : AppCompatActivity() {
                     if (!appDrawer.isVisible && !settingsOverlay.isVisible) {
                         if (prefs.gestureNav && e1.y > root.height - 160 * resources.displayMetrics.density) {
                             // gesture: swipe up from bar area -> home/close action
-                            performHomeGesture(); return true
+                            performHomeGesture((abs(velocityY) / 2400f).coerceIn(0.2f, 1.5f)); return true
                         }
-                        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-                        if (landscape) { toggleLaunchpad(); return true }
                         val iosMode = (prefs.drawerStyle == "ios" || prefs.drawerLayout == "ios")
                         if (iosMode && prefs.iosLibraryOpenMode == "swipe_up") { openDrawer(); return true }
                         if (prefs.drawerStyle != "button" && !iosMode) { openDrawer(); return true }
@@ -4340,14 +4443,14 @@ class MainActivity : AppCompatActivity() {
         fun applyDefaultWallpaperIfNeeded() {
             if (!wpCheck.isChecked) return
             try {
-                val bmp = android.graphics.Bitmap.createBitmap(1080, 1920, android.graphics.Bitmap.Config.ARGB_8888)
-                val c = android.graphics.Canvas(bmp)
-                val p = android.graphics.Paint()
-                p.shader = android.graphics.LinearGradient(0f, 0f, 0f, 1920f, intArrayOf(0xFF0A0A0A.toInt(), 0xFF222222.toInt(), 0xFF050505.toInt()), floatArrayOf(0f, 0.5f, 1f), android.graphics.Shader.TileMode.CLAMP)
-                c.drawRect(0f, 0f, 1080f, 1920f, p)
-                p.shader = null; p.color = 0x22FFFFFF; c.drawCircle(780f, 420f, 260f, p)
-                p.color = 0x14FFFFFF; c.drawCircle(260f, 1350f, 320f, p)
-                WallpaperManager.getInstance(this).setBitmap(bmp)
+                val bmp = monochromeBitmap(prefs.monoWallpaperStyle)
+                val wm = WallpaperManager.getInstance(this)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    wm.setBitmap(bmp, null, true, WallpaperManager.FLAG_SYSTEM)
+                } else {
+                    @Suppress("DEPRECATION") wm.setBitmap(bmp)
+                }
+                wallpaperBlurView?.setImageBitmap(bmp)
             } catch (_: Exception) { }
         }
         fun finishWelcome() {
@@ -5563,14 +5666,26 @@ class MainActivity : AppCompatActivity() {
         val preview = findViewById<ImageView>(R.id.iconMenuPreview)
         card.removeAllViews()
         card.setOnClickListener { }
-        card.background = roundedBg(0xF0222222.toInt())
+        card.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(18).toFloat()
+            setColor(0xF01C1C1E.toInt())
+            setStroke(dp(1), 0x44FFFFFF)
+        }
         card.elevation = dp(12).toFloat()
 
-        fun closeMenu() {
-            overlay.isVisible = false
-            preview.isVisible = false
-            clearBlur()
-            if (appDrawer.isVisible) appDrawer.alpha = 1f
+        fun closeMenu(animated: Boolean = true) {
+            fun done() {
+                overlay.isVisible = false
+                preview.isVisible = false
+                card.alpha = 1f; card.scaleX = 1f; card.scaleY = 1f
+                clearBlur()
+                if (appDrawer.isVisible) appDrawer.alpha = 1f
+            }
+            if (animated) {
+                card.animate().cancel()
+                card.animate().alpha(0f).scaleX(0.94f).scaleY(0.94f).setDuration(130)
+                    .setInterpolator(DecelerateInterpolator(2f)).withEndAction { done() }.start()
+            } else done()
         }
         bg.setOnClickListener { closeMenu() }
         overlay.setOnClickListener { closeMenu() }
@@ -5584,16 +5699,54 @@ class MainActivity : AppCompatActivity() {
         }
         card.addView(title)
 
+        val menuColors = intArrayOf(
+            0xFF7C4DFF.toInt(), 0xFF29B6F6.toInt(), 0xFFFF7043.toInt(), 0xFF66BB6A.toInt(),
+            0xFFEC407A.toInt(), 0xFFFFCA28.toInt(), 0xFF26A69A.toInt(), 0xFF5C6BC0.toInt()
+        )
         fun addOption(label: String, danger: Boolean = false, action: () -> Unit) {
+            val emoji = when {
+                label.contains("Открыть") -> "📂"
+                label.contains("Переименовать") -> "✏️"
+                label.contains("Размер") -> "📐"
+                label.contains("страницу") || label.contains("На страницу") -> "↔️"
+                label.contains("Переместить") -> "✥"
+                label.contains("Иконку") || label.contains("иконки") -> "🖼️"
+                label.contains("анимац") || label.contains("Анимац") -> "✨"
+                label.contains("Стиль") -> "🎛️"
+                label.contains("Убрать") -> "👁️"
+                label.contains("Удалить") -> "🗑️"
+                else -> "•"
+            }
+            val color = menuColors[Math.floorMod(label.hashCode(), menuColors.size)]
             val tv = TextView(this).apply {
                 text = label
-                setTextColor(if (danger) 0xFFFF6B6B.toInt() else 0xFFFFFFFF.toInt())
+                setTextColor(if (danger) 0xFFFF8A80.toInt() else 0xFFFFFFFF.toInt())
                 textSize = 14f
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-                isClickable = true; isFocusable = true
-                setOnClickListener { closeMenu(); action() }
             }
-            card.addView(tv)
+            val badge = TextView(this).apply {
+                text = emoji
+                textSize = 13f
+                gravity = android.view.Gravity.CENTER
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(if (danger) 0xFFE53935.toInt() else color)
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(10) }
+            }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(if (danger) 0x1AFF5252 else 0x14FFFFFF)
+                }
+                isClickable = true; isFocusable = true
+                setOnClickListener { closeMenu(false); action() }
+                addView(badge)
+                addView(tv)
+            }
+            card.addView(row)
         }
 
         if (isFolderKey(app.key)) {
@@ -5662,6 +5815,11 @@ class MainActivity : AppCompatActivity() {
         overlay.animate().alpha(1f).setDuration(140).start()
         overlay.bringToFront()
         card.scaleX = 0.92f; card.scaleY = 0.92f; card.alpha = 0f
+        for (i in 0 until card.childCount) {
+            val child = card.getChildAt(i)
+            child.alpha = 0f
+            child.translationY = dp(8).toFloat()
+        }
         card.post {
             val lp = card.layoutParams as FrameLayout.LayoutParams
             val screenW = root.width
@@ -5683,6 +5841,11 @@ class MainActivity : AppCompatActivity() {
             lp.leftMargin = left; lp.topMargin = top
             card.layoutParams = lp
             card.animate().alpha(1f).scaleX(if (card.scaleX < 1f) card.scaleX else 1f).scaleY(if (card.scaleY < 1f) card.scaleY else 1f).setDuration(180).setInterpolator(DecelerateInterpolator(1.8f)).start()
+            for (i in 0 until card.childCount) {
+                val child = card.getChildAt(i)
+                child.animate().alpha(1f).translationY(0f).setDuration(170)
+                    .setStartDelay(50L + i * 28L).setInterpolator(DecelerateInterpolator(1.9f)).start()
+            }
         }
 
         if (prefs.blurEnabled && !prefs.powerSaving && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
