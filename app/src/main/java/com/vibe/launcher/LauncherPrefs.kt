@@ -89,6 +89,18 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getFloat("close_overshoot", 0.4f)
         set(v) = prefs.edit().putFloat("close_overshoot", v).apply()
 
+    var gestureBounce: Boolean
+        get() = prefs.getBoolean("gesture_bounce", true)
+        set(v) = prefs.edit().putBoolean("gesture_bounce", v).apply()
+
+    var accountName: String
+        get() = prefs.getString("account_name", "Гость") ?: "Гость"
+        set(v) = prefs.edit().putString("account_name", v).apply()
+
+    var monoWallpaperStyle: Int
+        get() = prefs.getInt("mono_wallpaper_style", 0)
+        set(v) = prefs.edit().putInt("mono_wallpaper_style", v).apply()
+
     var newCloseAnim: Boolean
         get() = prefs.getBoolean("new_close_anim", true)
         set(v) = prefs.edit().putBoolean("new_close_anim", v).apply()
