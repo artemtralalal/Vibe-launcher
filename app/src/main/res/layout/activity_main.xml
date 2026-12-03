@@ -552,6 +552,10 @@
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Рабочий стол и обои" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
             </LinearLayout>
+            <LinearLayout android:id="@+id/catRowStyle" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Стиль и обои" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
+            </LinearLayout>
             <LinearLayout android:id="@+id/catRowLock" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Экран блокировки / AOD" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
@@ -843,6 +847,15 @@
                         <SeekBar android:id="@+id/gridTopPadSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200"/>
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Отступ иконок снизу" android:textColor="#CCFFFFFF"/>
                         <SeekBar android:id="@+id/gridBottomPadSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200"/>
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/catStyle" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Живые обои Vibe" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                        <TextView android:id="@+id/wallpaperStyleLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Стиль: ColorOS · градиент 1" android:textColor="#CCFFFFFF"/>
+                        <Button android:id="@+id/wallpaperStyleBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Выбрать обои" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Луна и Земля меняются утром, днём, вечером и ночью. Градиенты — статичные." android:textColor="#99FFFFFF" android:textSize="12sp"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/hyperos4Beta2Switch" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="HyperOS 4 beta 2 (разблокировка)" android:textColor="@color/white"/>
+                        <Button android:id="@+id/unlockPreviewBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Предпросмотр разблокировки" />
                     </LinearLayout>
 
                     <LinearLayout android:id="@+id/catDock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
