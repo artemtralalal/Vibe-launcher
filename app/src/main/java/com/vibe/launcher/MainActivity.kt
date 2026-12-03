@@ -3654,7 +3654,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.88-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.89-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • Категория «Стиль и обои»: ColorOS-градиенты, 3D Луна, 3D Земля, пузырь Meizu, ч/б и системные.
                 • Луна/Земля реагируют на время суток; при разблокировке камера приближается к кратерам/горам.
