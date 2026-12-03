@@ -3489,7 +3489,7 @@ class MainActivity : AppCompatActivity() {
         )
         icons.forEach { (id, emoji, color) ->
             val row = findViewById<LinearLayout?>(id) ?: return@forEach
-            if (row.findViewWithTag("catIcon") != null) return@forEach
+            if (row.findViewWithTag<android.view.View>("catIcon") != null) return@forEach
             val ic = TextView(this).apply {
                 tag = "catIcon"
                 text = emoji
@@ -3553,7 +3553,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.86-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.87-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • Горизонтальный режим и Vibe Duo удалены:.launcher всегда в портрете.
                 • Встроенные ч/б обои (градиент, полосы, кольца) — устанавливаются через разрешение SET_WALLPAPER.
