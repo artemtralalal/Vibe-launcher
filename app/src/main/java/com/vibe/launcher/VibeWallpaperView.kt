@@ -122,7 +122,7 @@ class VibeWallpaperView @JvmOverloads constructor(
             val dx = w * (0.2f + i * 0.32f) + drift * (i + 1)
             val dy = h * (0.25f + (i % 2) * 0.4f) - drift
             val r = w * (0.42f + i * 0.05f)
-            paint.shader = RadialGradient(dx, dy, 0f, dx, dy, r, intArrayOf(blobs[i], Color.TRANSPARENT), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+            paint.shader = RadialGradient(dx - r * 0.25f, dy - r * 0.25f, r, intArrayOf(blobs[i], Color.TRANSPARENT), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
             paint.alpha = 190
             c.drawCircle(dx, dy, r, paint)
         }
@@ -141,7 +141,7 @@ class VibeWallpaperView @JvmOverloads constructor(
         val r = r0 + (r1 - r0) * p
         val cy = h * 0.52f
 
-        paint.shader = RadialGradient(cx - r * 0.35f, cy - r * 0.35f, r * 0.1f, cx, cy, r,
+        paint.shader = RadialGradient(cx - r * 0.3f, cy - r * 0.3f, r,
             intArrayOf(0xFFFFF8E7.toInt(), 0xFFD9C9A3.toInt(), 0xFF8B7A5E.toInt()), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
         c.drawCircle(cx, cy, r, paint)
         paint.shader = null
@@ -156,7 +156,7 @@ class VibeWallpaperView @JvmOverloads constructor(
             val x = cx + cr[0] * r * zoom * 0.55f
             val y = cy + cr[1] * r * zoom * 0.55f
             val rr = cr[2] * r * (0.55f + p * 0.45f)
-            paint.shader = RadialGradient(x - rr * 0.25f, y - rr * 0.25f, rr * 0.1f, x, y, rr,
+            paint.shader = RadialGradient(x - rr * 0.22f, y - rr * 0.22f, rr,
                 intArrayOf(0xFF6B5A43.toInt(), 0xFFA4936F.toInt(), 0xFFE8DCC0.toInt()), floatArrayOf(0f, 0.65f, 1f), Shader.TileMode.CLAMP)
             c.drawCircle(x, y, rr.coerceAtMost(r * 1.3f), paint)
             if (i % 2 == 0) {
@@ -177,7 +177,7 @@ class VibeWallpaperView @JvmOverloads constructor(
         val cx = w * 0.02f + (w * 0.52f - w * 0.02f) * p + nudge + drift * (1f - p)
         val r = w * 0.78f + (w * 0.32f - w * 0.78f) * p
         val cy = h * 0.52f
-        paint.shader = RadialGradient(cx - r * 0.4f, cy - r * 0.4f, r * 0.1f, cx, cy, r,
+        paint.shader = RadialGradient(cx - r * 0.32f, cy - r * 0.32f, r,
             intArrayOf(0xFF9AD8FF.toInt(), 0xFF2D7DD2.toInt(), 0xFF0B2545.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawCircle(cx, cy, r, paint)
         paint.shader = null
@@ -227,7 +227,7 @@ class VibeWallpaperView @JvmOverloads constructor(
         val by = h * 0.42f + drift * 0.4f
         val br = w * 0.20f + (w * 0.95f - w * 0.20f) * p
         val inner = intArrayOf(0xFF7C4DFF.toInt(), 0xFF29B6F6.toInt(), 0xFFFF4081.toInt(), 0xFFFFD180.toInt())
-        paint.shader = RadialGradient(bx - br * 0.25f, by - br * 0.25f, br * 0.04f, bx, by, br,
+        paint.shader = RadialGradient(bx - br * 0.22f, by - br * 0.22f, br,
             intArrayOf(inner[3], inner[1], inner[0], 0xFF05060B.toInt()), floatArrayOf(0f, 0.35f, 0.72f, 1f), Shader.TileMode.CLAMP)
         paint.alpha = 235
         c.drawCircle(bx, by, br, paint)
@@ -245,7 +245,7 @@ class VibeWallpaperView @JvmOverloads constructor(
                 val x = bx + Math.cos(a.toDouble()).toFloat() * d
                 val y = by + Math.sin(a.toDouble()).toFloat() * d * 0.8f
                 val rr = br * (0.08f + (i % 3) * 0.04f) * p
-                paint.shader = RadialGradient(x, y, 0f, x, y, rr,
+                paint.shader = RadialGradient(x, y, rr,
                     intArrayOf(0x66FFFFFF, inner[i % inner.size], Color.TRANSPARENT), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
                 c.drawCircle(x, y, rr, paint)
             }
@@ -264,7 +264,7 @@ class VibeWallpaperView @JvmOverloads constructor(
             val x = (b[0] + sep + Math.sin(tPhase() * 2.0 + i).toFloat() * 0.01f) * w + drift
             val y = (b[1] + Math.cos(tPhase() * 1.6 + i).toFloat() * 0.015f) * h
             val r = b[2] * w * (1f - p * 0.25f)
-            paint.shader = RadialGradient(x - r * 0.3f, y - r * 0.3f, r * 0.05f, x, y, r,
+            paint.shader = RadialGradient(x - r * 0.26f, y - r * 0.26f, r,
                 intArrayOf(0x88FFFFFF.toInt(), 0x334A90FF, 0x00000000), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
             c.drawCircle(x, y, r, paint)
             paint.shader = null
