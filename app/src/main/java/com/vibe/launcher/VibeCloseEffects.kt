@@ -114,7 +114,7 @@ class VibeCloseEffects @JvmOverloads constructor(
                     c.drawRect(cx + cos(a) * d, cy + sin(a) * d, cx + cos(a) * d + s, cy + sin(a) * d + s, paint)
                 }
             }
-            "wave", else -> {
+            else -> {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = (3f + wave / 15f) * resources.displayMetrics.density
                 repeat(3) { i ->
