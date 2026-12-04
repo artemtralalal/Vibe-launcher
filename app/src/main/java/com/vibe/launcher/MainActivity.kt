@@ -59,6 +59,11 @@ class MainActivity : AppCompatActivity() {
     private var pendingGestureBounceForce: Float = 0f
     private var menuIconView: View? = null
     private var tetrisOverlay: View? = null
+    private var controlCenter: VibeQuickSettings? = null
+    private var quickStartX = 0f
+    private var quickStartY = 0f
+    private var quickTracking = false
+    private var flashlightOn = false
     private var appWidgetHost: android.appwidget.AppWidgetHost? = null
     private val APPWIDGET_HOST_ID = 1024
     private val REQ_PICK_WIDGET = 7771
@@ -1453,6 +1458,40 @@ class MainActivity : AppCompatActivity() {
         bindSwitch(R.id.closeSecuritySwitch) { prefs.closeCustomSecurity = it }
         findViewById<Button?>(R.id.finePreviewBtn)?.setOnClickListener { previewCloseIcons() }
 
+        findViewById<SwitchMaterial?>(R.id.advancedTexturesSwitch)?.apply {
+            isChecked = prefs.advancedTextures
+            setOnCheckedChangeListener { _, c -> prefs.advancedTextures = c; try { applyVisualStyle(); setupGlassShadeSettings() } catch (_: Exception) {} }
+        }
+        bindSeek(findViewById(R.id.quickRadiusSeek), prefs.quickRadius, 0, 48) { prefs.quickRadius = it }
+        bindSeek(findViewById(R.id.quickPanelAlphaSeek), prefs.quickPanelAlpha, 20, 100) { prefs.quickPanelAlpha = it }
+        bindSeek(findViewById(R.id.quickTileAlphaSeek), prefs.quickTileAlpha, 20, 100) { prefs.quickTileAlpha = it }
+        bindSeek(findViewById(R.id.quickBlurSeek), prefs.quickBlur, 0, 80) { prefs.quickBlur = it }
+        bindSeek(findViewById(R.id.quickIconSizeSeek), prefs.quickIconSize, 18, 44) { prefs.quickIconSize = it }
+        bindSeek(findViewById(R.id.quickSpacingSeek), prefs.quickSpacing, 4, 24) { prefs.quickSpacing = it }
+        bindSeek(findViewById(R.id.quickAnimSpeedSeek), prefs.quickAnimSpeed, 40, 100) { prefs.quickAnimSpeed = it }
+        bindSeek(findViewById(R.id.quickPhysicsSeek), prefs.quickPhysics, 0, 200) { prefs.quickPhysics = it }
+        findViewById<Button?>(R.id.quickColorBtn)?.setOnClickListener {
+            val colors = intArrayOf(0xFF111827.toInt(), 0xFF1A0B2E.toInt(), 0xFF0B2E2E.toInt(), 0xFF2E0B1E.toInt())
+            val accents = intArrayOf(0xFF448AFF.toInt(), 0xFF7C4DFF.toInt(), 0xFF69F0AE.toInt(), 0xFFFF7043.toInt())
+            val names = listOf("Тёмно-синий", "Фиолетовый", "Бирюзовый", "Коралловый")
+            AlertDialog.Builder(this).setTitle("Цвет центра управления")
+                .setItems(names.toTypedArray()) { _, w -> prefs.quickBgColor = colors[w]; prefs.quickAccent = accents[w]; reopenQuickSettings() }.show()
+        }
+        findViewById<Button?>(R.id.quickPreviewBtn)?.setOnClickListener { showQuickSettings() }
+
+        findViewById<SwitchMaterial?>(R.id.closeEffectsSwitch)?.apply { isChecked = prefs.closeEffectsEnabled; setOnCheckedChangeListener { _, c -> prefs.closeEffectsEnabled = c } }
+        updateCloseEffectLabel()
+        findViewById<Button?>(R.id.closeEffectPickerBtn)?.setOnClickListener { showCloseEffectPicker() }
+        bindSeek(findViewById(R.id.closeFxIntensitySeek), prefs.closeEffectIntensity, 0, 100) { prefs.closeEffectIntensity = it }
+        bindSeek(findViewById(R.id.closeFxSpeedSeek), prefs.closeEffectSpeed, 30, 200) { prefs.closeEffectSpeed = it }
+        bindSeek(findViewById(R.id.closeFxRadiusSeek), prefs.closeEffectRadius, 40, 280) { prefs.closeEffectRadius = it }
+        bindSeek(findViewById(R.id.closeFxWaveSeek), prefs.closeEffectWave, 0, 100) { prefs.closeEffectWave = it }
+        bindSeek(findViewById(R.id.closeFxParticlesSeek), prefs.closeEffectParticles, 4, 60) { prefs.closeEffectParticles = it }
+        bindSeek(findViewById(R.id.closeFxFadeSeek), prefs.closeEffectFade, 150, 1500) { prefs.closeEffectFade = it }
+        findViewById<Button?>(R.id.closeFxPreviewBtn)?.setOnClickListener { previewCloseEffect() }
+        findViewById<Button?>(R.id.lockedAppsBtn)?.setOnClickListener { showLockedAppsManager() }
+        bindSeek(findViewById(R.id.appLockTimeoutSeek), prefs.appLockTimeout, 0, 60) { prefs.appLockTimeout = it }
+
         findViewById<SwitchMaterial>(R.id.newCloseAnimSwitch).apply {
             isChecked = prefs.newCloseAnim
             setOnCheckedChangeListener { _, c -> prefs.newCloseAnim = c; updateAnimStudioVisibility() }
@@ -1781,6 +1820,137 @@ class MainActivity : AppCompatActivity() {
         val kind = kinds[System.currentTimeMillis().toInt().coerceAtLeast(0) % kinds.size]
         showCloseIconOverlay(findIconViewByKey(lastLaunchKey ?: "") ?: findViewById(R.id.gridRecycler),
             kind, (100f / prefs.finePreviewSpeed.coerceIn(40, 120)) * 1000f)
+    }
+
+    private val closeEffectsList = listOf(
+        "wave" to "Wave", "fire" to "Fire", "ice" to "Ice", "thor" to "Thor", "scanner" to "Scanner",
+        "shockwave" to "Shockwave", "pixel" to "Pixel Burst", "electric" to "Electric",
+        "magnetic" to "Magnetic", "liquid" to "Liquid Splash"
+    )
+
+    private fun updateCloseEffectLabel() {
+        val name = closeEffectsList.firstOrNull { it.first == prefs.closeEffect }?.second ?: prefs.closeEffect
+        findViewById<Button?>(R.id.closeEffectPickerBtn)?.text = "Эффект: $name"
+    }
+
+    private fun showCloseEffectPicker() {
+        AlertDialog.Builder(this).setTitle("Эффект приземления")
+            .setItems(closeEffectsList.map { it.second }.toTypedArray()) { _, w ->
+                prefs.closeEffect = closeEffectsList[w].first
+                updateCloseEffectLabel()
+            }.show()
+    }
+
+    private fun previewCloseEffect() {
+        val anchor = findViewById<View>(R.id.gridRecycler)
+        val loc = IntArray(2); anchor.getLocationOnScreen(loc)
+        val v = VibeCloseEffects(this).apply {
+            effect = prefs.closeEffect; intensity = prefs.closeEffectIntensity; speed = prefs.closeEffectSpeed
+            radius = prefs.closeEffectRadius; wave = prefs.closeEffectWave; particles = prefs.closeEffectParticles
+            fade = prefs.closeEffectFade
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        }
+        root.addView(v)
+        v.start()
+        v.onDone = { try { root.removeView(v) } catch (_: Exception) {} }
+    }
+
+    private fun showLockedAppsManager() {
+        val keys = prefs.lockedApps.split("|").filter { it.isNotBlank() }.toMutableSet()
+        val apps = allApps.toList()
+        val names = apps.map { it.label }.toTypedArray()
+        val checked = BooleanArray(apps.size) { i -> apps[i].key in keys }
+        AlertDialog.Builder(this).setTitle("Защищённые приложения")
+            .setMultiChoiceItems(names, checked) { _, i, v -> if (v) keys.add(apps[i].key) else keys.remove(apps[i].key) }
+            .setPositiveButton("Сохранить") { _, _ -> prefs.lockedApps = keys.joinToString("|") }
+            .setNegativeButton("Отмена", null).show()
+    }
+
+    private fun isAppLocked(key: String): Boolean = prefs.lockedApps.split("|").any { it == key }
+
+    private fun showAppLockMenu(app: AppEntry) {
+        val opts = arrayOf("Biometric / Face", "Отпечаток", "Device PIN")
+        AlertDialog.Builder(this).setTitle("Lock App · ${app.label}")
+            .setMessage(if (isAppLocked(app.key)) "Защита включена. Нажмите, чтобы выключить." else "Выберите способ проверки. Система сама предложит доступные биометрии и PIN.")
+            .setItems(opts) { _, _ ->
+                val keys = prefs.lockedApps.split("|").filter { it.isNotBlank() }.toMutableSet()
+                if (keys.contains(app.key)) {
+                    keys.remove(app.key)
+                    prefs.lockedApps = keys.joinToString("|")
+                    android.widget.Toast.makeText(this, "Защита выключена", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    keys.add(app.key)
+                    prefs.lockedApps = keys.joinToString("|")
+                    android.widget.Toast.makeText(this, "Защита включена", android.widget.Toast.LENGTH_SHORT).show()
+                    requestAppUnlock(app.key) {}
+                }
+            }.setNegativeButton("Отмена", null).show()
+    }
+
+    private var pendingUnlockApp: (() -> Unit)? = null
+
+    private fun showUnlockSuccess(after: () -> Unit) {
+        val badge = TextView(this).apply {
+            text = "✓"
+            setTextColor(0xFF69F0AE.toInt())
+            textSize = 22f
+            gravity = android.view.Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0xCC101820.toInt()); setStroke((2 * resources.displayMetrics.density).toInt(), 0xFF69F0AE.toInt())
+            }
+            layoutParams = FrameLayout.LayoutParams(dp(64), dp(64)).apply {
+                gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+                topMargin = dp(48)
+            }
+            alpha = 0f; translationY = -(40f * resources.displayMetrics.density)
+        }
+        root.addView(badge)
+        badge.animate().alpha(1f).translationY(0f).setDuration(240)
+            .setInterpolator(DecelerateInterpolator(2f)).withEndAction {
+                badge.postDelayed({
+                    badge.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(220).withEndAction {
+                        try { root.removeView(badge) } catch (_: Exception) {}
+                        after()
+                    }.start()
+                }, 420)
+            }.start()
+    }
+
+    private fun requestAppUnlock(key: String, afterSuccess: () -> Unit) {
+        if (!isAppLocked(key)) { afterSuccess(); return }
+        pendingUnlockApp = afterSuccess
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val callback = object : androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: androidx.biometric.BiometricPrompt.AuthenticationResult) {
+                    runOnUiThread {
+                        val cb = pendingUnlockApp; pendingUnlockApp = null
+                        showUnlockSuccess { cb?.invoke() }
+                    }
+                }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    runOnUiThread {
+                        pendingUnlockApp = null
+                        android.widget.Toast.makeText(this@MainActivity, "Проверка отменена", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+                override fun onAuthenticationFailed() {}
+            }
+            val prompt = androidx.biometric.BiometricPrompt(this, executor, callback)
+            val info = androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Vibe Launcher")
+                .setSubtitle("Подтвердите доступ к защищённому приложению")
+                .setAllowedAuthenticators(
+                    androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                        androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                )
+                .build()
+            prompt.authenticate(info)
+        } catch (_: Exception) {
+            pendingUnlockApp = null
+            afterSuccess()
+        }
     }
 
     // ---- Lock / fullscreen / AOD ----
@@ -3029,6 +3199,19 @@ class MainActivity : AppCompatActivity() {
         "coloros2" to "ColorOS · глубокий океан",
         "coloros3" to "ColorOS · закат",
         "coloros4" to "ColorOS · неон",
+        "galaxy" to "Космическая планета / галактика",
+        "underwater" to "Подводный мир",
+        "mountains" to "Горы в тумане",
+        "waves" to "Абстрактные волны",
+        "tunnel" to "Светящийся тоннель",
+        "iceplanet" to "Ледяная планета",
+        "pinkspace" to "Розовый космос",
+        "city" to "Футуристический город",
+        "ocean" to "Живой океан",
+        "particles" to "Частицы света",
+        "darkmatter" to "Тёмная материя",
+        "flowers" to "Светящиеся цветы",
+        "spheres" to "Плавающие стеклянные сферы",
         "moon" to "Луна 3D · ночь/день",
         "earth" to "Земля 3D · заснеженные горы",
         "meizu" to "Meizu · стеклянный пузырь",
@@ -3502,6 +3685,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.catRowThemes).setOnClickListener { showSettingsCategory("themes") }
         findViewById<View>(R.id.catRowAnimations).setOnClickListener { showSettingsCategory("animations") }
         findViewById<View>(R.id.catRowFine).setOnClickListener { showSettingsCategory("fine") }
+        findViewById<View>(R.id.catRowControl).setOnClickListener { showSettingsCategory("control") }
+        findViewById<View>(R.id.catRowCloseFx).setOnClickListener { showSettingsCategory("closefx") }
+        findViewById<View>(R.id.catRowSecurity).setOnClickListener { showSettingsCategory("security") }
         findViewById<View>(R.id.catRowHome).setOnClickListener { showSettingsCategory("home") }
         findViewById<View>(R.id.catRowDock).setOnClickListener { showSettingsCategory("dock") }
         findViewById<View>(R.id.catRowScreen).setOnClickListener { showSettingsCategory("screen") }
@@ -3663,6 +3849,9 @@ class MainActivity : AppCompatActivity() {
         R.id.catRowThemes to "Темы",
         R.id.catRowAnimations to "Анимации",
         R.id.catRowFine to "Тонкая анимация",
+        R.id.catRowControl to "Центр управления",
+        R.id.catRowCloseFx to "Новые эффекты закрытия",
+        R.id.catRowSecurity to "Безопасность",
         R.id.catRowHome to "Рабочий стол",
         R.id.catRowDock to "Док-бар",
         R.id.catRowScreen to "Экран",
@@ -3697,6 +3886,9 @@ class MainActivity : AppCompatActivity() {
             Triple(R.id.catRowThemes, "themes", 0xFFF48FB1.toInt()),
             Triple(R.id.catRowAnimations, "anim", 0xFFFFD54F.toInt()),
             Triple(R.id.catRowFine, "style", 0xFFFF8A80.toInt()),
+            Triple(R.id.catRowControl, "brightness", 0xFF82E9FF.toInt()),
+            Triple(R.id.catRowCloseFx, "magic", 0xFFB388FF.toInt()),
+            Triple(R.id.catRowSecurity, "shield", 0xFF69F0AE.toInt()),
             Triple(R.id.catRowHome, "home", 0xFFA5D6A7.toInt()),
             Triple(R.id.catRowDock, "dock", 0xFF80DEEA.toInt()),
             Triple(R.id.catRowScreen, "screen", 0xFF9FA8DA.toInt()),
@@ -3748,6 +3940,9 @@ class MainActivity : AppCompatActivity() {
             "themes" to (R.id.catThemes to "Темы"),
             "animations" to (R.id.catAnimations to "Анимации"),
             "fine" to (R.id.catFine to "Тонкая анимация"),
+            "control" to (R.id.catControl to "Центр управления"),
+            "closefx" to (R.id.catCloseFx to "Новые эффекты закрытия"),
+            "security" to (R.id.catSecurity to "Безопасность"),
             "home" to (R.id.catHome to "Рабочий стол"),
             "dock" to (R.id.catDock to "Док-бар"),
             "screen" to (R.id.catScreen to "Экран"),
@@ -3772,7 +3967,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.95-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.96-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -3780,6 +3975,12 @@ class MainActivity : AppCompatActivity() {
                 • Мини-громкость можно выключить в «Звуке».
                 • Три фишки анимаций иконок + кастомные иконки закрытия (шестерёнка, телефон, камера, галерея, погода, сообщения, безопасность) с длительностью прокрутки.
                 • Первый запуск — 5 страниц онбординга со светлым режимом и красивой анимацией входа.
+                • Новая 6-сценная заставка: глаз-O, частицы Vibe, стеклянная кнопка, многоязычное приветствие, карточки стола, соглашение, презентация и финальный Next с пасхалкой.
+                • 15 динамических обоев с параллаксом и реакцией на смену страниц.
+                • Новый центр управления: свайп сверху справа, реальные переключатели (фонарик, поворот, DND, яркость) и системные панели для Wi-Fi/BT и др., отдельные настройки.
+                • 10 эффектов закрытия (BETA) с настройками.
+                • Блокировка приложений через системный BiometricPrompt + раздел «Безопасность».
+                • Переключатель «Расширенные текстуры» для настроек/стекла.
                 • Исправлена потеря иконок после перехода на портретный режим: раскладка теперь берётся из любого сохранённого режима (portrait/landscape/desktop).
                 • Онбординг больше не очищает существующую раскладку.
                 • Горизонтальный режим и Duo удалены; HyperOS 4 beta 2 доступна.
@@ -4253,7 +4454,103 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun quickStates(): Set<String> {
+        val s = mutableSetOf<String>()
+        if (flashlightOn) s.add("flashlight")
+        try { if (Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1) s.add("rotate") } catch (_: Exception) {}
+        try { if (Settings.Global.getInt(contentResolver, "airplane_mode_on", 0) == 1) s.add("airplane") } catch (_: Exception) {}
+        try {
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            if (nm.currentInterruptionFilter != android.app.NotificationManager.INTERRUPTION_FILTER_ALL) s.add("dnd")
+        } catch (_: Exception) {}
+        try { if (prefs.powerSaving) s.add("power") } catch (_: Exception) {}
+        return s
+    }
+
+    private fun showQuickSettings() {
+        controlCenter?.dismiss()
+        val p = VibeQuickSettings(this, prefs, quickStates()) { action -> handleQuickAction(action) }
+        p.onDismiss = { if (controlCenter === p) controlCenter = null }
+        root.addView(p, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        p.bringToFront()
+        controlCenter = p
+    }
+
+    private fun reopenQuickSettings() {
+        controlCenter?.dismiss()
+        root.postDelayed({ showQuickSettings() }, 180)
+    }
+
+    private fun handleQuickAction(action: String) {
+        when (action) {
+            "flashlight" -> {
+                try {
+                    val cm = getSystemService(android.content.Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+                    val id = cm.cameraIdList.firstOrNull() ?: return
+                    flashlightOn = !flashlightOn
+                    cm.setTorchMode(id, flashlightOn)
+                    android.widget.Toast.makeText(this, if (flashlightOn) "Фонарик включён" else "Фонарик выключен", android.widget.Toast.LENGTH_SHORT).show()
+                } catch (_: Exception) {
+                    android.widget.Toast.makeText(this, "Управление фонариком недоступно", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                reopenQuickSettings()
+            }
+            "flashlight_long" -> {
+                val seek = SeekBar(this).apply { max = 255; progress = 180 }
+                AlertDialog.Builder(this).setTitle("Яркость фонарика")
+                    .setMessage("На этом устройстве доступно только включение/выключение. Ползунок — визуальный.")
+                    .setView(seek)
+                    .setPositiveButton("ОК", null).show()
+            }
+            "rotate" -> {
+                try {
+                    val cur = Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0)
+                    Settings.System.putInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (cur == 1) 0 else 1)
+                } catch (_: Exception) { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
+                reopenQuickSettings()
+            }
+            "brightness" -> {
+                try { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) } catch (_: Exception) {}
+                reopenQuickSettings()
+            }
+            "dnd" -> {
+                try {
+                    val nm = getSystemService(android.app.NotificationManager::class.java)
+                    if (!nm.isNotificationPolicyAccessGranted) {
+                        startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                    } else {
+                        val on = nm.currentInterruptionFilter == android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+                        nm.setInterruptionFilter(if (on) android.app.NotificationManager.INTERRUPTION_FILTER_NONE else android.app.NotificationManager.INTERRUPTION_FILTER_ALL)
+                    }
+                } catch (_: Exception) {}
+                reopenQuickSettings()
+            }
+            "wifi" -> { try { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } catch (_: Exception) {}; reopenQuickSettings() }
+            "bluetooth" -> { try { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {}; reopenQuickSettings() }
+            "airplane" -> { try { startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) } catch (_: Exception) {}; reopenQuickSettings() }
+            "mobile" -> { try { startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) } catch (_: Exception) {}; reopenQuickSettings() }
+            "location" -> { try { startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } catch (_: Exception) {}; reopenQuickSettings() }
+            "power" -> { applyPowerSavingMode(!prefs.powerSaving); reopenQuickSettings() }
+        }
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (controlCenter == null && !settingsOverlay.isVisible && !appDrawer.isVisible &&
+                    ev.rawX > root.width * 0.68f && ev.rawY < dp(100).toFloat()) {
+                    quickTracking = true; quickStartX = ev.rawX; quickStartY = ev.rawY
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (quickTracking && ev.rawY - quickStartY > dp(110) && ev.rawX > root.width * 0.5f) {
+                    quickTracking = false
+                    showQuickSettings()
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> quickTracking = false
+        }
         if (prefs.touchFxEnabled && ev.actionMasked == MotionEvent.ACTION_DOWN) {
             touchFxView?.isVisible = true
             touchFxView?.addTouch(ev.rawX, ev.rawY, prefs.touchFxStyle, prefs.touchFxEnd, prefs.touchFxSize, prefs.touchFxSpeed)
@@ -4428,7 +4725,7 @@ class MainActivity : AppCompatActivity() {
                         if (detail.isVisible) showSettingsMain() else closeSettingsOverlay()
                     }
                     findViewById<View?>(R.id.homeCustomizeOverlay)?.isVisible == true -> hideHomeCustomize()
-                    quickPanel.isVisible -> quickPanel.isVisible = false
+                    controlCenter != null -> { controlCenter?.dismiss(); controlCenter = null }
                     settingsButton.isVisible -> settingsButton.isVisible = false
                     appDrawer.isVisible -> { if (iosFolderOpen != null) { iosFolderOpen = null; buildIosLibrary() } else closeDrawer() }
                     iosPageVisible -> hideIosHomePage(true)
@@ -4642,7 +4939,7 @@ class MainActivity : AppCompatActivity() {
         val overlay = findViewById<View>(R.id.welcomeOverlay)
         if (!prefs.welcomeDone) {
             overlay.isVisible = false
-            val onboarding = OnboardingView(this, prefs) {
+            val onboarding = VibeOnboarding(this, prefs) {
                 if (!prefs.homeIconsFromDrawer && pages.all { p -> p.all { it == null } }) {
                     root.post { applyAutoLayout() }
                 }
@@ -6073,6 +6370,7 @@ class MainActivity : AppCompatActivity() {
                 android.widget.Toast.makeText(this, "Перетащите иконку", android.widget.Toast.LENGTH_SHORT).show()
             }
             addOption("На страницу...") { showPageManager(app.key) }
+            addOption("Lock App") { showAppLockMenu(app) }
             addOption("Изменить иконку") { showIconEditDialog(app) }
             addOption("Настроить анимацию открытия") { showPerAppAnimEditor(app) }
             addOption("Анимация закрытия") { showCloseAnimPicker(app) }
@@ -6662,10 +6960,10 @@ class MainActivity : AppCompatActivity() {
             iconView.animate().cancel()
             iconView.animate().scaleX(0.86f).scaleY(0.86f).setDuration(70).withEndAction {
                 iconView.animate().scaleX(1f).scaleY(1f).setDuration(90).start()
-                doLaunch()
+                requestAppUnlock(app.key, doLaunch)
             }.start()
         } else {
-            doLaunch()
+            requestAppUnlock(app.key, doLaunch)
         }
     }
 
@@ -7148,6 +7446,19 @@ class MainActivity : AppCompatActivity() {
         if (key == null) return
         val view = findIconViewByKey(key) ?: return
         closeIconKindFor(key)?.let { kind -> showCloseIconOverlay(view, kind, prefs.closeGearDuration.toFloat()) }
+        if (prefs.closeEffectsEnabled) {
+            val loc = IntArray(2); view.getLocationOnScreen(loc)
+            val size = view.width.coerceAtLeast(dp(48))
+            val fx = VibeCloseEffects(this).apply {
+                effect = prefs.closeEffect; intensity = prefs.closeEffectIntensity; speed = prefs.closeEffectSpeed
+                radius = prefs.closeEffectRadius; wave = prefs.closeEffectWave; particles = prefs.closeEffectParticles
+                fade = prefs.closeEffectFade
+                layoutParams = FrameLayout.LayoutParams((size * 2.4f).toInt(), (size * 2.4f).toInt()).apply {
+                    leftMargin = loc[0] - (size * 0.7f).toInt(); topMargin = loc[1] - (size * 0.7f).toInt()
+                }
+            }
+            root.addView(fx); fx.start(); fx.onDone = { try { root.removeView(fx) } catch (_: Exception) {} }
+        }
         val overshoot = (prefs.closeOvershoot * (prefs.fineCloseBounce / 60f)).coerceIn(0f, 1.5f)
         val arcOn = prefs.closeArcHeight > 10f
         val newClose = prefs.newCloseAnim
