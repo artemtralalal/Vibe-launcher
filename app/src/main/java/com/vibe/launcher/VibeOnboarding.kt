@@ -179,9 +179,11 @@ class VibeOnboarding(
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = height * 0.62f; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }
             c.drawText("Vibe", width / 2f, height * 0.72f, p)
             points = mutableListOf()
-            for (y in 0 until bmp.height step 8) for (x in 0 until bmp.width step 8) {
+            val step = if (BuildConfig.LEGACY) 12 else 8
+            val cap = if (BuildConfig.LEGACY) 300 else 900
+            for (y in 0 until bmp.height step step) for (x in 0 until bmp.width step step) {
                 if (android.graphics.Color.alpha(bmp.getPixel(x, y)) > 100) points.add(x.toFloat() to y.toFloat())
-                if (points.size >= 900) break
+                if (points.size >= cap) break
             }
             ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 1050
