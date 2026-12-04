@@ -232,6 +232,13 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getInt("app_lock_timeout", 0)
         set(v) = prefs.edit().putInt("app_lock_timeout", v.coerceIn(0, 60)).apply()
 
+    var assistantEnabled: Boolean
+        get() = prefs.getBoolean("assistant_enabled", true)
+        set(v) = prefs.edit().putBoolean("assistant_enabled", v).apply()
+    var assistantCameraPackage: String
+        get() = prefs.getString("assistant_camera_package", "") ?: ""
+        set(v) = prefs.edit().putString("assistant_camera_package", v).apply()
+
     var newCloseAnim: Boolean
         get() = prefs.getBoolean("new_close_anim", true)
         set(v) = prefs.edit().putBoolean("new_close_anim", v).apply()
@@ -614,7 +621,7 @@ class LauncherPrefs(context: Context) {
         set(v) = prefs.edit().putBoolean("welcome_done", v).apply()
 
     var iconShape: String
-        get() = prefs.getString("icon_shape", "circle") ?: "circle"
+        get() = prefs.getString("icon_shape", "squircle") ?: "squircle"
         set(v) = prefs.edit().putString("icon_shape", v).apply()
 
     var unlockAnim: String
