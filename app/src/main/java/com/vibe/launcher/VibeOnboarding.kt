@@ -1,0 +1,468 @@
+package com.vibe.launcher
+
+import android.animation.ValueAnimator
+import android.app.Activity
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.text.method.ScrollingMovementMethod
+import android.view.Gravity
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/**
+ * New six-scene onboarding. All artwork is drawn by hand with Canvas,
+ * so it needs no downloaded images and works offline.
+ */
+class VibeOnboarding(
+    private val activity: Activity,
+    private val prefs: LauncherPrefs,
+    private val onFinish: () -> Unit
+) : FrameLayout(activity) {
+
+    private val bg = View(context).apply {
+        setBackgroundColor(0xFF000000.toInt())
+        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+    }
+    private val scene = FrameLayout(context).apply {
+        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+    }
+    private var step = 0
+
+    init {
+        addView(bg); addView(scene)
+        show(0)
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun swap(view: View) {
+        scene.removeAllViews()
+        scene.addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        view.alpha = 0f
+        view.animate().alpha(1f).setDuration(300).start()
+    }
+
+    private fun show(s: Int) {
+        step = s
+        when (s) {
+            0 -> swap(SplashScene { show(1) })
+            1 -> swap(GreetingScene { show(2) })
+            2 -> swap(DesktopChoiceScene { show(3) })
+            3 -> swap(AgreementScene { show(4) })
+            4 -> swap(PresentationScene { show(5) })
+            5 -> swap(FinalScene { finish() })
+        }
+    }
+
+    private fun finish() {
+        prefs.welcomeDone = true
+        animate().alpha(0f).setDuration(360).withEndAction {
+            try { (parent as? FrameLayout)?.removeView(this) } catch (_: Exception) {}
+            onFinish()
+        }.start()
+    }
+
+    // ---------- Scene 1: O eye + particle logo + glass button ----------
+    private inner class SplashScene(private val next: () -> Unit) : FrameLayout(context) {
+        private val eye = EyeView(context).apply {
+            layoutParams = LayoutParams(dp(220), dp(220)).apply { gravity = Gravity.CENTER; topMargin = -dp(190) }
+        }
+        private val logo = ParticleWordView(context).apply {
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(170)).apply { gravity = Gravity.CENTER; topMargin = dp(40) }
+        }
+        private val button = GlassButton(context, "Начать").apply {
+            layoutParams = LayoutParams(dp(280), dp(66)).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; bottomMargin = dp(90) }
+        }
+
+        init {
+            setBackgroundColor(0xFF000000.toInt())
+            addView(eye); addView(logo); addView(button)
+            eye.start { logo.start(); button.postDelayed({ button.appear() }, 900) }
+            button.onClick = { button.press { next() } }
+        }
+    }
+
+    private inner class EyeView(context: Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var open = 0f
+        private var blink = 0f
+        private var done: (() -> Unit)? = null
+        fun start(after: () -> Unit) {
+            done = after
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 620
+                addUpdateListener { open = it.animatedValue as Float; invalidate() }
+                addListener(object : android.animation.Animator.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        ValueAnimator.ofFloat(0f, 1f, 0f, 1f, 0f).apply {
+                            duration = 620
+                            addUpdateListener { blink = it.animatedValue as Float; invalidate() }
+                            addListener(object : android.animation.Animator.AnimatorListenerAdapter() {
+                                override fun onAnimationEnd(animation: android.animation.Animator) {
+                                    animate().alpha(0f).setDuration(220).withEndAction { done?.invoke() }.start()
+                                }
+                            })
+                            start()
+                        }
+                    }
+                })
+            }.start()
+        }
+        override fun onDraw(c: Canvas) {
+            super.onDraw(c)
+            val cx = width / 2f; val cy = height / 2f
+            val r = minOf(width, height) * 0.34f * open
+            val h = r * (0.12f + blink * 0.88f)
+            paint.color = 0xFFFFFFFF.toInt()
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 12f * resources.displayMetrics.density
+            c.drawCircle(cx, cy, r, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = 0xFF448AFF.toInt()
+            c.drawCircle(cx, cy, r * 0.42f, paint)
+            paint.color = 0xFFFFFFFF.toInt()
+            c.drawCircle(cx, cy, h * 0.22f, paint)
+            c.drawRect(cx - r, cy - h, cx + r, cy - h * 0.55f, paint)
+            c.drawRect(cx - r, cy + h * 0.55f, cx + r, cy + h, paint)
+        }
+    }
+
+    private inner class ParticleWordView(context: Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var points = mutableListOf<Pair<Float, Float>>()
+        private var progress = 0f
+        fun start() {
+            val bmp = android.graphics.Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bmp)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = height * 0.62f; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+            c.drawText("Vibe", width / 2f, height * 0.72f, p)
+            points = mutableListOf()
+            for (y in 0 until bmp.height step 6) for (x in 0 until bmp.width step 6) {
+                if (android.graphics.Color.alpha(bmp.getPixel(x, y)) > 100) points.add(x.toFloat() to y.toFloat())
+            }
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 1050
+                interpolator = DecelerateInterpolator(2f)
+                addUpdateListener { progress = it.animatedValue as Float; invalidate() }
+            }.start()
+        }
+        override fun onDraw(c: Canvas) {
+            super.onDraw(c)
+            val bgGrad = android.graphics.LinearGradient(0f, 0f, width.toFloat(), height.toFloat(),
+                intArrayOf(0x55FF80AB, 0x55B388FF, 0x33FFFFFF), null, android.graphics.Shader.TileMode.CLAMP)
+            paint.shader = bgGrad; paint.alpha = (progress * 200).toInt().coerceIn(0, 255)
+            c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+            paint.shader = null; paint.alpha = 255
+            points.forEachIndexed { i, pt ->
+                val delay = (i % 40) * 0.004f
+                val p = (progress - delay).coerceIn(0f, 1f)
+                if (p <= 0f) return@forEachIndexed
+                val x = pt.first
+                val y = pt.second + (1f - p) * height * 1.2f
+                paint.color = Color.argb((p * 255).toInt().coerceIn(0, 255), 255, 255, 255)
+                c.drawCircle(x, y, 2.4f + p * 1.6f, paint)
+            }
+        }
+    }
+
+    private inner class GlassButton(context: Context, label: String) : TextView(context) {
+        var onClick: (() -> Unit)? = null
+        private var pressed = 0f
+        init {
+            text = label; textSize = 18f; gravity = Gravity.CENTER
+            setTextColor(Color.WHITE); typeface = android.graphics.Typeface.DEFAULT_BOLD
+            alpha = 0f
+        }
+        fun appear() {
+            animate().alpha(1f).translationY(0f).setDuration(400).setInterpolator(DecelerateInterpolator(2f)).start()
+        }
+        fun press(after: () -> Unit) {
+            animate().scaleX(0.92f).scaleY(0.82f).translationY(dp(6).toFloat()).setDuration(110).withEndAction {
+                animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(220)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(1.4f)).withEndAction(after).start()
+            }.start()
+        }
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 33f * resources.displayMetrics.density
+                setColor(0xCC2962FF.toInt())
+                setStroke((2 * resources.displayMetrics.density).toInt(), 0x99FFFFFF)
+            }
+            setOnClickListener { onClick?.invoke() }
+        }
+    }
+
+    // ---------- Scene 2: multilingual greeting ----------
+    private inner class GreetingScene(next: () -> Unit) : LinearLayout(context) {
+        private val label = TextView(context).apply {
+            textSize = 30f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER }
+        }
+        private val langs = listOf("Добро пожаловать", "Welcome", "Bienvenue", "Willkommen", "Bienvenido", "ようこそ", "مرحبا")
+        private var idx = 0
+        init {
+            orientation = VERTICAL; setBackgroundColor(0xFF05060C.toInt())
+            addView(label); addView(GlassButton(context, "Продолжить").apply {
+                layoutParams = LayoutParams(dp(280), dp(64)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(120) }
+                alpha = 1f
+                onClick = next
+            })
+            cycle()
+        }
+        private fun cycle() {
+            label.text = langs[idx % langs.size]
+            label.alpha = 0f
+            label.translationY = dp(18).toFloat()
+            label.animate().alpha(1f).translationY(0f).setDuration(420).start()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                label.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(18f, 18f, android.graphics.Shader.TileMode.CLAMP))
+                label.postDelayed({ label.setRenderEffect(null) }, 420)
+            }
+            idx++
+            postDelayed({ if (parent != null) cycle() }, 1500)
+        }
+    }
+
+    // ---------- Scene 3: two live phone cards ----------
+    private inner class DesktopChoiceScene(next: () -> Unit) : LinearLayout(context) {
+        init {
+            orientation = VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(0xFF06070D.toInt())
+            val title = TextView(context).apply { text = "Как показать приложения?"; setTextColor(Color.WHITE); textSize = 22f; gravity = Gravity.CENTER; setTypeface(typeface, android.graphics.Typeface.BOLD) }
+            addView(title)
+            val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER }
+            val all = PhoneCardView(context, false)
+            val drawer = PhoneCardView(context, true)
+            all.layoutParams = LayoutParams(dp(150), dp(280)).apply { setMargins(dp(8), dp(24), dp(8), 0) }
+            drawer.layoutParams = LayoutParams(dp(150), dp(280)).apply { setMargins(dp(8), dp(24), dp(8), 0) }
+            all.selected = true
+            all.onSelect = { all.selected = true; drawer.selected = false; prefs.homeIconsFromDrawer = false; invalidate() }
+            drawer.onSelect = { drawer.selected = true; all.selected = false; prefs.homeIconsFromDrawer = true; invalidate() }
+            row.addView(all); row.addView(drawer); addView(row)
+            addView(GlassButton(context, "Продолжить").apply {
+                layoutParams = LayoutParams(dp(280), dp(62)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(28) }
+                alpha = 1f
+                onClick = next
+            })
+        }
+    }
+
+    private inner class PhoneCardView(context: Context, private val withDrawer: Boolean) : View(context) {
+        var selected = false
+        var onSelect: (() -> Unit)? = null
+        private var page = 0f
+        private val anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1400; repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { page = it.animatedValue as Float; invalidate() }
+        }
+        init {
+            setOnClickListener { onSelect?.invoke() }
+            anim.start()
+        }
+        override fun onAttachedToWindow() { super.onAttachedToWindow(); if (!anim.isRunning) anim.start() }
+        override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
+        override fun onDraw(c: Canvas) {
+            super.onDraw(c)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            val d = resources.displayMetrics.density
+            p.color = if (selected) 0xFF2962FF.toInt() else 0x33000000
+            p.style = Paint.Style.STROKE; p.strokeWidth = 5f * d
+            p.shader = if (selected) android.graphics.LinearGradient(0f, 0f, width.toFloat(), height.toFloat(),
+                intArrayOf(0xFF448AFF.toInt(), 0xFF7C4DFF.toInt()), null, android.graphics.Shader.TileMode.CLAMP) else null
+            val r = RectF(4f, 4f, width - 4f, height - 4f)
+            c.drawRoundRect(r, 26f * d, 26f * d, p)
+            p.shader = null; p.style = Paint.Style.FILL
+            p.color = 0xFF11131C.toInt(); c.drawRoundRect(RectF(14f, 14f, width - 14f, height - 14f), 22f * d, 22f * d, p)
+            val shift = (page % 1f) * 46f * d
+            for (i in 0..11) {
+                val col = i % 3; val row = i / 3
+                val x = 28f * d + col * 36f * d - shift
+                val y = 66f * d + row * 40f * d
+                if (x < 18f * d || x > width - 40f * d) continue
+                p.color = Color.HSVToColor(floatArrayOf(((i * 47) % 360).toFloat(), 0.6f, 0.95f))
+                c.drawRoundRect(x, y, x + 26f * d, y + 26f * d, 8f * d, 8f * d, p)
+            }
+            p.color = 0x55FFFFFF
+            c.drawRoundRect(24f * d, height - 52f * d, width - 24f * d, height - 22f * d, 14f * d, 14f * d, p)
+            if (withDrawer) {
+                p.color = 0x99FFFFFF
+                c.drawRect(0f, height - 4f, width, height.toFloat(), p)
+            }
+        }
+    }
+
+    // ---------- Scene 4: agreement with scroll-to-enable ----------
+    private inner class AgreementScene(next: () -> Unit) : LinearLayout(context) {
+        init {
+            orientation = VERTICAL; setBackgroundColor(0xFF05120C.toInt())
+            val shield = VibeIconView(context).apply {
+                kind = "shield"; tint = 0xFF69F0AE.toInt()
+                layoutParams = LayoutParams(dp(92), dp(92)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(24) }
+            }
+            addView(shield)
+            val sv = ScrollView(context).apply {
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { setMargins(dp(20), dp(16), dp(20), dp(8)) }
+                setBackgroundColor(0x1122AA66)
+            }
+            val text = TextView(context).apply {
+                text = ("Соглашение Vibe Launcher\n\n" +
+                    "1. Политика конфиденциальности. Лаунчер хранит настройки, расположение иконок и выбранные стили локально на устройстве. Данные не отправляются на сервер.\n\n" +
+                    "2. Условия использования. Вы можете свободно настраивать рабочий стол, обои и анимации. Не используйте лаунчер для скрытого наблюдения за другими людьми.\n\n" +
+                    "3. Обрабатываемые данные. Для показа уведомлений используется разрешение Notification Listener. Для жестового centrally — разрешениеAccessibility. Для камеры и местоположения доступ запрашивается только при включении соответствующей функции.\n\n" +
+                    "4. Разрешения. Отказ от необязательных разрешений (камера, местоположение) не блокирует работу лаунчера.\n\n" +
+                    "5. Прокрутите этот документ до конца, чтобы продолжить.\n")
+                setTextColor(0xCCFFFFFF.toInt()); textSize = 14f
+                movementMethod = ScrollingMovementMethod()
+            }
+            sv.addView(text); addView(sv)
+            val btn = GlassButton(context, "Продолжить").apply {
+                layoutParams = LayoutParams(dp(280), dp(60)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(24) }
+                alpha = 0.3f; isEnabled = false; onClick = next
+            }
+            addView(btn)
+            sv.viewTreeObserver.addOnScrollChangedListener {
+                if (sv.scrollY + sv.height >= text.height - dp(8)) btn.alpha = 1f; btn.isEnabled = true
+                if (text.height <= sv.height) { btn.alpha = 1f; btn.isEnabled = true }
+            }
+        }
+    }
+
+    // ---------- Scene 5: three hand-drawn presentation cards ----------
+    private inner class PresentationScene(next: () -> Unit) : FrameLayout(context) {
+        private var idx = 0
+        private val art = PresentationArtView(context)
+        private val caption = TextView(context).apply { setTextColor(Color.WHITE); textSize = 19f; gravity = Gravity.CENTER; setTypeface(typeface, android.graphics.Typeface.BOLD) }
+        init {
+            setBackgroundColor(0xFF070B1A.toInt())
+            val grad = View(context).apply { setBackgroundColor(0xFF121A3A.toInt()); layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT) }
+            addView(grad)
+            art.layoutParams = LayoutParams(dp(320), dp(200)).apply { gravity = Gravity.CENTER; topMargin = -dp(80) }
+            addView(art)
+            caption.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER; topMargin = dp(150) }
+            addView(caption)
+            val btn = GlassButton(context, "Продолжить").apply {
+                layoutParams = LayoutParams(dp(280), dp(62)).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; bottomMargin = dp(70) }
+                alpha = 1f; onClick = { idx++; if (idx >= 3) next() else update() }
+            }
+            addView(btn)
+            update()
+        }
+        private fun update() {
+            art.kind = idx
+            caption.text = when (idx) {
+                0 -> "Новые анимации opened приложений"
+                1 -> "Новые стеклянные виджеты"
+                else -> "Новый центр управления"
+            }
+        }
+    }
+
+    private inner class PresentationArtView(context: Context) : View(context) {
+        var kind = 0
+            set(value) { field = value; invalidate() }
+        override fun onDraw(c: Canvas) {
+            super.onDraw(c)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            val d = resources.displayMetrics.density
+            p.shader = android.graphics.LinearGradient(0f, 0f, width.toFloat(), height.toFloat(),
+                intArrayOf(0xFF1A237E.toInt(), 0xFF7C4DFF.toInt(), 0xFFFF80AB.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+            c.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 28f * d, 28f * d, p)
+            p.shader = null
+            when (kind) {
+                0 -> {
+                    val x = width * 0.42f; val y = height * 0.3f
+                    p.color = 0xCCFFFFFF.toInt()
+                    c.drawRoundRect(RectF(x, y, x + 90f * d, y + 130f * d), 18f * d, 18f * d, p)
+                    p.color = 0xFF448AFF.toInt()
+                    c.drawRoundRect(RectF(x + 12f * d, y + 14f * d, x + 78f * d, y + 60f * d), 10f * d, 10f * d, p)
+                    for (i in 0..5) { p.color = Color.argb(120 - i * 15, 130, 180, 255); c.drawLine(x + 45f * d, y + 70f * d, x + (40 + i * 24) * d, y + (90 + i * 8) * d, p) }
+                }
+                1 -> {
+                    for (i in 0..2) {
+                        val x = 20f * d + i * 100f * d
+                        p.color = 0x33FFFFFF; c.drawRoundRect(RectF(x, 40f * d, x + 88f * d, 150f * d), 16f * d, 16f * d, p)
+                        p.color = Color.WHITE; c.drawCircle(x + 44f * d, 80f * d, 18f * d, p)
+                    }
+                }
+                else -> {
+                    p.color = 0x33FFFFFF; c.drawRoundRect(RectF(32f * d, 26f * d, width - 32f * d, height - 26f * d), 22f * d, 22f * d, p)
+                    for (i in 0..5) {
+                        val x = 48f * d + (i % 3) * 78f * d; val y = 60f * d + (i / 3) * 66f * d
+                        p.color = if (i == 2) 0xFFFFD54F.toInt() else 0x99FFFFFF
+                        c.drawCircle(x, y, 18f * d, p)
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- Scene 6: final splash with Next easter egg ----------
+    private inner class FinalScene(private val done: () -> Unit) : FrameLayout(context) {
+        private val eye = EyeView(context).apply { layoutParams = LayoutParams(dp(150), dp(150)).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; topMargin = dp(110) } }
+        private val brand = TextView(context).apply {
+            text = "Vibe Launcher"; setTextColor(Color.WHITE); textSize = 26f
+            gravity = Gravity.CENTER; alpha = 0f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER }
+        }
+        private val fireworks = FireworksView(context).apply { layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT) }
+        private var taps = 0
+        init {
+            setBackgroundColor(0xFF000000.toInt())
+            addView(eye); addView(brand); addView(fireworks)
+            postDelayed({ eye.start { showBrand() } }, 400)
+        }
+        private fun showBrand() {
+            brand.animate().alpha(1f).setDuration(700).start()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                brand.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(20f, 20f, android.graphics.Shader.TileMode.CLAMP))
+                brand.postDelayed({ brand.setRenderEffect(null) }, 700)
+            }
+            postDelayed({ next.animate().alpha(1f).translationY(0f).setDuration(500).start() }, 2000)
+        }
+        private val next = TextView(context).apply {
+            text = "Next"; setTextColor(0xFF448AFF.toInt()); textSize = 26f; gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD); alpha = 0f; translationY = dp(80).toFloat()
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; bottomMargin = dp(90) }
+        }
+        init {
+            addView(next)
+            next.setOnClickListener {
+                taps++
+                if (taps >= 5) fireworks.burst()
+                else if (taps == 4) android.widget.Toast.makeText(context, "Ещё один…", android.widget.Toast.LENGTH_SHORT).show()
+                postDelayed(done, if (taps >= 5) 900 else 180)
+            }
+        }
+    }
+
+    private inner class FireworksView(context: Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var progress = 0f
+        private var active = false
+        fun burst() {
+            active = true; progress = 0f
+            ValueAnimator.ofFloat(0f, 1f).apply { duration = 1100; addUpdateListener { progress = it.animatedValue as Float; invalidate() } }.start()
+        }
+        override fun onDraw(c: Canvas) {
+            super.onDraw(c)
+            if (!active) return
+            val cx = width / 2f; val cy = height * 0.72f
+            for (i in 0..63) {
+                val a = i * 0.098f
+                val d = progress * (140f + (i % 5) * 40f) * resources.displayMetrics.density
+                paint.color = Color.argb(((1f - progress) * 255).toInt().coerceIn(0, 255),
+                    if (i % 2 == 0) 255 else 120, if (i % 3 == 0) 220 else 160, 120)
+                c.drawCircle(cx + Math.cos(a.toDouble()).toFloat() * d, cy + Math.sin(a.toDouble()).toFloat() * d,
+                    (3f + (1f - progress) * 4f) * resources.displayMetrics.density, paint)
+            }
+        }
+    }
+}
