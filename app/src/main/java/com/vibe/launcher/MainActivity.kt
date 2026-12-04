@@ -3487,6 +3487,10 @@ class MainActivity : AppCompatActivity() {
     private fun setupSettingsNavigation() {
         findViewById<View>(R.id.settingsBackBtn).setOnClickListener { showSettingsMain() }
         findViewById<View>(R.id.accountCard).setOnClickListener { showAccountDialog() }
+        findViewById<Button?>(R.id.replayOnboardingBtn)?.setOnClickListener {
+            prefs.welcomeDone = false
+            try { recreate() } catch (_: Exception) {}
+        }
         findViewById<EditText?>(R.id.settingsSearch)?.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { applySettingsSearch(s?.toString().orEmpty()) }
@@ -3768,7 +3772,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.92-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.93-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
