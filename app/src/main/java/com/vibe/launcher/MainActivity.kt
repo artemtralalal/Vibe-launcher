@@ -60,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     private var menuIconView: View? = null
     private var tetrisOverlay: View? = null
     private var controlCenter: VibeQuickSettings? = null
+    private var assistantPanel: View? = null
     private var quickStartX = 0f
     private var quickStartY = 0f
     private var quickTracking = false
@@ -1457,6 +1458,7 @@ class MainActivity : AppCompatActivity() {
         bindSwitch(R.id.closeSecuritySwitch) { prefs.closeCustomSecurity = it }
         findViewById<Button?>(R.id.finePreviewBtn)?.setOnClickListener { previewCloseIcons() }
 
+        findViewById<SwitchMaterial?>(R.id.assistantSwitch)?.apply { isChecked = prefs.assistantEnabled; setOnCheckedChangeListener { _, c -> prefs.assistantEnabled = c } }
         findViewById<SwitchMaterial?>(R.id.advancedTexturesSwitch)?.apply {
             isChecked = prefs.advancedTextures
             setOnCheckedChangeListener { _, c -> prefs.advancedTextures = c; try { applyVisualStyle(); setupGlassShadeSettings() } catch (_: Exception) {} }
@@ -1838,6 +1840,22 @@ class MainActivity : AppCompatActivity() {
                 prefs.closeEffect = closeEffectsList[w].first
                 updateCloseEffectLabel()
             }.show()
+    }
+
+    private fun playCloseEffectAt(bounds: IntArray?) {
+        if (!prefs.closeEffectsEnabled) return
+        val x = bounds?.getOrNull(0)?.toFloat() ?: (root.width / 2f)
+        val y = bounds?.getOrNull(1)?.toFloat() ?: (root.height / 2f)
+        val w = bounds?.getOrNull(2)?.toFloat()?.coerceAtLeast(dp(48).toFloat()) ?: (dp(96).toFloat())
+        val fx = VibeCloseEffects(this).apply {
+            effect = prefs.closeEffect; intensity = prefs.closeEffectIntensity; speed = prefs.closeEffectSpeed
+            radius = prefs.closeEffectRadius; wave = prefs.closeEffectWave; particles = prefs.closeEffectParticles
+            fade = prefs.closeEffectFade
+            layoutParams = FrameLayout.LayoutParams((w * 2.6f).toInt(), (w * 2.6f).toInt()).apply {
+                leftMargin = (x - w * 0.8f).toInt(); topMargin = (y - w * 0.8f).toInt()
+            }
+        }
+        root.addView(fx); fx.start(); fx.onDone = { try { root.removeView(fx) } catch (_: Exception) {} }
     }
 
     private fun previewCloseEffect() {
@@ -3746,7 +3764,16 @@ class MainActivity : AppCompatActivity() {
         shadeAdapter = ShadeNotificationAdapter(prefs) { /* long press clear single not supported without key; ignore */ }
         rv.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
         rv.adapter = shadeAdapter
-        findViewById<View?>(R.id.shadeClearBtn)?.setOnClickListener { IslandNotificationService.clearAll(); renderShadeNotifications() }
+        findViewById<View?>(R.id.shadeClearBtn)?.setOnClickListener {
+            IslandNotificationService.clearAll()
+            val fx = VibeCloseEffects(this).apply {
+                effect = "pixel"; intensity = 90; particles = 48; fade = 520; speed = 120
+                layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+                alpha = 0.9f
+            }
+            root.addView(fx); fx.start(); fx.onDone = { try { root.removeView(fx) } catch (_: Exception) {} }
+            renderShadeNotifications()
+        }
         findViewById<View?>(R.id.shadePermissionBtn)?.setOnClickListener {
             try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) {}
         }
@@ -3829,6 +3856,13 @@ class MainActivity : AppCompatActivity() {
         renderShadeNotifications()
         overlay.alpha = 0f
         overlay.isVisible = true
+        if (prefs.advancedTextures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val r = prefs.shadeBlur.coerceIn(0, 100).toFloat()
+            if (r > 0f) {
+                val eff = RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP)
+                homeContent.setRenderEffect(eff); vibeWallpaperView?.setRenderEffect(eff)
+            }
+        }
         overlay.animate().alpha(1f).setDuration((220f * 100f / prefs.shadeAnimSpeed.coerceAtLeast(40)).toLong()).start()
         val panel = findViewById<View?>(R.id.shadePanel)
         panel?.translationY = -40f
@@ -3838,7 +3872,12 @@ class MainActivity : AppCompatActivity() {
     fun hideShade() {
         val overlay = findViewById<View?>(R.id.shadeOverlay) ?: return
         if (!overlay.isVisible) return
-        overlay.animate().alpha(0f).setDuration(180).withEndAction { overlay.isVisible = false; overlay.alpha = 1f }.start()
+        overlay.animate().alpha(0f).setDuration(180).withEndAction {
+            overlay.isVisible = false; overlay.alpha = 1f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                homeContent.setRenderEffect(null); vibeWallpaperView?.setRenderEffect(null)
+            }
+        }.start()
     }
 
     private val settingsCategoryRows = listOf(
@@ -3966,7 +4005,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.99-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.00-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -3974,6 +4013,10 @@ class MainActivity : AppCompatActivity() {
                 • Мини-громкость можно выключить в «Звуке».
                 • Три фишки анимаций иконок + кастомные иконки закрытия (шестерёнка, телефон, камера, галерея, погода, сообщения, безопасность) с длительностью прокрутки.
                 • Первый запуск — 5 страниц онбординга со светлым режимом и красивой анимацией входа.
+                • Исправлены анимации закрытия жестом: эффекты теперь запускаются в точке приземления окна даже без найденной иконки.
+                • Глаз-O стал маленькой чистой буквой O; карточки выбора стола получили подписи и разные анимации; Next рядом с названием, 5 тапов для салюта и отдельная кнопка «Продолжить».
+                • По умолчанию иконки — squircle. Центр управления на весь экран с blur и широкими плитками 2×2. Шторка уведомлений тёмная, на весь экран, с размытием и частицами при очистке.
+                • Vibe Assistant: зажатие «Домой» выдвигает панель справа с наклоном и открывает реальное приложение камеры с выбором и «Всегда».
                 • Новая 6-сценная заставка: глаз-O, частицы Vibe, стеклянная кнопка, многоязычное приветствие, карточки стола, соглашение, презентация и финальный Next с пасхалкой.
                 • 15 динамических обоев с параллаксом и реакцией на смену страниц.
                 • Новый центр управления: свайп сверху справа, реальные переключатели (фонарик, поворот, DND, яркость) и системные панели для Wi-Fi/BT и др., отдельные настройки.
@@ -4201,7 +4244,9 @@ class MainActivity : AppCompatActivity() {
                     val longHold = Runnable {
                         if (gestureBarHolding) {
                             hideGestureRecentsPanel()
-                            if (!LockAccessibilityService.recents()) {
+                            if (prefs.assistantEnabled) {
+                                showAssistantPanel()
+                            } else if (!LockAccessibilityService.recents()) {
                                 try { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
                             }
                         }
@@ -4453,6 +4498,104 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun closeAssistantPanel() {
+        val p = assistantPanel ?: return
+        assistantPanel = null
+        p.animate().translationX(root.width.toFloat()).rotationY(-14f).scaleX(0.7f).scaleY(0.7f).alpha(0f)
+            .setDuration(260).setInterpolator(DecelerateInterpolator(2f)).withEndAction {
+                try { root.removeView(p) } catch (_: Exception) {}
+            }.start()
+    }
+
+    private fun showAssistantPanel() {
+        assistantPanel?.let { try { root.removeView(it) } catch (_: Exception) {} }
+        val wrapper = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        }
+        val dim = View(this).apply {
+            setBackgroundColor(0x99000000.toInt())
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            setOnClickListener { closeAssistantPanel() }
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(28), dp(40), dp(28), dp(40))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 34f * resources.displayMetrics.density
+                setColor(0xE6111626.toInt()); setStroke((2 * resources.displayMetrics.density).toInt(), 0x66FFFFFF)
+            }
+            elevation = 160f
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
+                marginStart = dp(40)
+            }
+            translationX = root.width.toFloat()
+            rotationY = -18f
+            scaleX = 0.72f; scaleY = 0.72f
+            alpha = 0f
+            cameraDistance = resources.displayMetrics.density * 8000f
+        }
+        val logo = VibeIconView(this).apply {
+            kind = "style"; tint = 0xFF82E9FF.toInt()
+            layoutParams = LinearLayout.LayoutParams(dp(84), dp(84))
+        }
+        val title = TextView(this).apply {
+            text = "Vibe Assistant"; setTextColor(Color.WHITE); textSize = 24f
+            setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = android.view.Gravity.CENTER
+        }
+        val hint = TextView(this).apply {
+            text = "Зажмите кнопку «Домой», чтобы открыть ассистента"; setTextColor(0xAAFFFFFF.toInt())
+            textSize = 13f; gravity = android.view.Gravity.CENTER
+        }
+        val cam = VibeIconView(this).apply {
+            kind = "camera"; tint = 0xFFFFFFFF.toInt()
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 24f * resources.displayMetrics.density; setColor(0xFF2962FF.toInt())
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(110), dp(110)).apply { topMargin = dp(40) }
+            setOnClickListener { openAssistantCamera() }
+        }
+        val close = Button(this).apply {
+            text = "Закрыть"; layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(40) }
+            setOnClickListener { closeAssistantPanel() }
+        }
+        card.addView(logo); card.addView(title); card.addView(hint); card.addView(cam); card.addView(close)
+        wrapper.addView(dim); wrapper.addView(card)
+        root.addView(wrapper); assistantPanel = wrapper
+        card.animate().translationX(0f).rotationY(0f).scaleX(1f).scaleY(1f).alpha(1f)
+            .setDuration(420).setInterpolator(DecelerateInterpolator(2f)).start()
+    }
+
+    private fun openAssistantCamera() {
+        val saved = prefs.assistantCameraPackage
+        if (saved.isNotBlank()) {
+            try {
+                val i = packageManager.getLaunchIntentForPackage(saved)
+                if (i != null) { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); closeAssistantPanel(); return }
+            } catch (_: Exception) {}
+        }
+        val pm = packageManager
+        val resolve = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+        val candidates = pm.queryIntentActivities(resolve, 0).mapNotNull { it.activityInfo?.packageName }.distinct()
+        if (candidates.isEmpty()) {
+            try { startActivity(resolve) } catch (_: Exception) {}
+            closeAssistantPanel(); return
+        }
+        val names = candidates.map { pkg -> try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg } }
+        AlertDialog.Builder(this).setTitle("Камера для ассистента")
+            .setItems(names.toTypedArray()) { _, w ->
+                prefs.assistantCameraPackage = candidates[w]
+                try { pm.getLaunchIntentForPackage(candidates[w])?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } catch (_: Exception) {}
+                closeAssistantPanel()
+            }
+            .setNeutralButton("Всегда") { _, _ ->
+                prefs.assistantCameraPackage = candidates[0]
+                try { pm.getLaunchIntentForPackage(candidates[0])?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } catch (_: Exception) {}
+                closeAssistantPanel()
+            }
+            .setNegativeButton("Отмена", null).show()
+    }
+
     private fun quickStates(): Set<String> {
         val s = mutableSetOf<String>()
         if (flashlightOn) s.add("flashlight")
@@ -4469,7 +4612,16 @@ class MainActivity : AppCompatActivity() {
     private fun showQuickSettings() {
         controlCenter?.dismiss()
         val p = VibeQuickSettings(this, prefs, quickStates()) { action -> handleQuickAction(action) }
-        p.onDismiss = { if (controlCenter === p) controlCenter = null }
+        p.onDismiss = {
+            if (controlCenter === p) controlCenter = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                homeContent.setRenderEffect(null); vibeWallpaperView?.setRenderEffect(null)
+            }
+        }
+        if (prefs.advancedTextures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && prefs.quickBlur > 0) {
+            val eff = RenderEffect.createBlurEffect(prefs.quickBlur.toFloat(), prefs.quickBlur.toFloat(), Shader.TileMode.CLAMP)
+            homeContent.setRenderEffect(eff); vibeWallpaperView?.setRenderEffect(eff)
+        }
         root.addView(p, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         p.bringToFront()
         controlCenter = p
@@ -4708,6 +4860,7 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
+                    assistantPanel != null -> { closeAssistantPanel() }
                     aodConfigView != null -> { try { aodConfigView?.animate()?.alpha(0f)?.setDuration(180)?.withEndAction { try { root.removeView(aodConfigView) } catch (_: Exception) {}; aodConfigView = null }?.start() } catch (_: Exception) { aodConfigView = null } }
                     aodView != null -> { hideAodWithAnimation() }
                     dockFolderPopup != null -> { try { root.removeView(dockFolderPopup) } catch (_: Exception) {}; dockFolderPopup = null }
@@ -7203,6 +7356,7 @@ class MainActivity : AppCompatActivity() {
                 .withEndAction {
                     activeCloseAnims.remove(overlay)
                     try { parent.removeView(overlay) } catch (_: Exception) {}
+                    playCloseEffectAt(lastLaunchBounds)
                 }.start()
             return
         }
@@ -7240,6 +7394,7 @@ class MainActivity : AppCompatActivity() {
                 .withEndAction {
                     activeCloseAnims.remove(overlay)
                     try { parent.removeView(overlay) } catch (_: Exception) {}
+                    playCloseEffectAt(lastLaunchBounds)
                 }.start()
             return
         }
@@ -7318,6 +7473,7 @@ class MainActivity : AppCompatActivity() {
             activeCloseAnims.remove(overlay)
             try { parent.removeView(overlay) } catch (_: Exception) {}
             if (activeCloseAnims.isEmpty()) clearBlur()
+            playCloseEffectAt(lastLaunchBounds)
             bounceTargetIcon(closingKey, arriveRotX, arriveRotY, arriveRz)
             if (targetView.alpha == 0f) targetView.alpha = 1f
             val reopenFolder = closingKey?.takeIf { isFolderKey(it) }?.let { folderIdFromKey(it) }
@@ -7445,19 +7601,6 @@ class MainActivity : AppCompatActivity() {
         if (key == null) return
         val view = findIconViewByKey(key) ?: return
         closeIconKindFor(key)?.let { kind -> showCloseIconOverlay(view, kind, prefs.closeGearDuration.toFloat()) }
-        if (prefs.closeEffectsEnabled) {
-            val loc = IntArray(2); view.getLocationOnScreen(loc)
-            val size = view.width.coerceAtLeast(dp(48))
-            val fx = VibeCloseEffects(this).apply {
-                effect = prefs.closeEffect; intensity = prefs.closeEffectIntensity; speed = prefs.closeEffectSpeed
-                radius = prefs.closeEffectRadius; wave = prefs.closeEffectWave; particles = prefs.closeEffectParticles
-                fade = prefs.closeEffectFade
-                layoutParams = FrameLayout.LayoutParams((size * 2.4f).toInt(), (size * 2.4f).toInt()).apply {
-                    leftMargin = loc[0] - (size * 0.7f).toInt(); topMargin = loc[1] - (size * 0.7f).toInt()
-                }
-            }
-            root.addView(fx); fx.start(); fx.onDone = { try { root.removeView(fx) } catch (_: Exception) {} }
-        }
         val overshoot = (prefs.closeOvershoot * (prefs.fineCloseBounce / 60f)).coerceIn(0f, 1.5f)
         val arcOn = prefs.closeArcHeight > 10f
         val newClose = prefs.newCloseAnim
