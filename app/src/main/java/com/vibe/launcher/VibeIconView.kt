@@ -293,8 +293,8 @@ class VibeIconView @JvmOverloads constructor(
             }
             "location" -> {
                 val p = Path().apply {
-                    moveTo(cx, cy + r); quadraticTo(cx - r * 0.9f, cy - r * 0.2f, cx, cy - r)
-                    quadraticTo(cx + r * 0.9f, cy - r * 0.2f, cx, cy + r); close()
+                    moveTo(cx, cy + r); quadTo(cx - r * 0.9f, cy - r * 0.2f, cx, cy - r)
+                    quadTo(cx + r * 0.9f, cy - r * 0.2f, cx, cy + r); close()
                 }
                 c.drawPath(p, fill)
                 fill.color = Color.WHITE; c.drawCircle(cx, cy - r * 0.15f, r * 0.22f, fill)
