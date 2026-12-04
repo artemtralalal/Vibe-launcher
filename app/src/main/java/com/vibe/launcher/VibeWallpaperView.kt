@@ -42,14 +42,23 @@ class VibeWallpaperView @JvmOverloads constructor(
         maskFilter = BlurMaskFilter(26f, BlurMaskFilter.Blur.NORMAL)
     }
 
+    private fun prefsPowerSaving(): Boolean = try {
+        context.getSharedPreferences("launcher_prefs", android.content.Context.MODE_PRIVATE).getBoolean("power_saving", false)
+    } catch (_: Exception) { false }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (ambient == null) {
-            ambient = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 9000
-                repeatCount = ValueAnimator.INFINITE
-                addUpdateListener { phase = it.animatedValue as Float; postInvalidateOnAnimation() }
-                start()
+            val lowRam = try {
+                (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
+            } catch (_: Exception) { false }
+            if (!lowRam && !prefsPowerSaving()) {
+                ambient = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 9000
+                    repeatCount = ValueAnimator.INFINITE
+                    addUpdateListener { phase = it.animatedValue as Float; postInvalidateOnAnimation() }
+                    start()
+                }
             }
         }
     }
@@ -96,7 +105,11 @@ class VibeWallpaperView @JvmOverloads constructor(
     }
 
     fun snapshot(w: Int, h: Int): android.graphics.Bitmap {
-        val bmp = android.graphics.Bitmap.createBitmap(w.coerceAtLeast(1), h.coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+        val maxSide = 1280
+        val scale = (maxSide.toFloat() / maxOf(w, h).coerceAtLeast(1)).coerceAtMost(1f)
+        val bw = (w * scale).toInt().coerceAtLeast(1)
+        val bh = (h * scale).toInt().coerceAtLeast(1)
+        val bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
         drawAll(android.graphics.Canvas(bmp), bmp.width, bmp.height)
         return bmp
     }
