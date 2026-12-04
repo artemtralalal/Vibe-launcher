@@ -524,6 +524,18 @@
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Тонкая анимация" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#FFFFFFFF" android:textSize="22sp"/>
             </LinearLayout>
+            <LinearLayout android:id="@+id/catRowControl" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Центр управления" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/catRowCloseFx" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_gradient" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Новые эффекты закрытия  BETA" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#FFFFFFFF" android:textSize="22sp"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/catRowSecurity" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Безопасность" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
+            </LinearLayout>
             <LinearLayout android:id="@+id/catRowHome" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Рабочий стол" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
@@ -719,6 +731,56 @@
                         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeMessagesSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Сообщения (из размытия)" android:textColor="@color/white"/>
                         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeSecuritySwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Безопасность (щит и молния)" android:textColor="@color/white"/>
                         <Button android:id="@+id/finePreviewBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Предпросмотр анимации" />
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/catControl" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Центр управления" android:textColor="@color/white" android:textSize="17sp" android:textStyle="bold"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/advancedTexturesSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Расширенные текстуры (blur, glass)" android:textColor="@color/white"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Радиус скругления" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/quickRadiusSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="48"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Прозрачность панели" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/quickPanelAlphaSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="80"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Прозрачность элементов" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/quickTileAlphaSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="80"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Сила размытия" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/quickBlurSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="80"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Размер иконок" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/quickIconSizeSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="26"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Расстояние между элементами" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/quickSpacingSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="20"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Скорость анимаций" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/quickAnimSpeedSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="60"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Интенсивность физики" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/quickPhysicsSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
+                        <Button android:id="@+id/quickColorBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Цвет фона и переключателей" />
+                        <Button android:id="@+id/quickPreviewBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Открыть центр управления" />
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/catCloseFx" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Новые эффекты закрытия  BETA TEST" android:textColor="@color/white" android:textSize="17sp" android:textStyle="bold"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeEffectsSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Включить эффекты приземления" android:textColor="@color/white"/>
+                        <Button android:id="@+id/closeEffectPickerBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Эффект: Wave" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Интенсивность" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/closeFxIntensitySeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Скорость" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/closeFxSpeedSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="170"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Радиус" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/closeFxRadiusSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="280"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Сила волны" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/closeFxWaveSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Количество частиц" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/closeFxParticlesSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="56"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Время затухания" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/closeFxFadeSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="1350"/>
+                        <Button android:id="@+id/closeFxPreviewBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Предпросмотр эффекта" />
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/catSecurity" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Блокировка приложений" android:textColor="@color/white" android:textSize="17sp" android:textStyle="bold"/>
+                        <Button android:id="@+id/lockedAppsBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Защищённые приложения" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Таймаут блокировки (минуты)" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/appLockTimeoutSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="60"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Используется системный BiometricPrompt. Отпечатки и лица не хранятся в лаунчере." android:textColor="#99FFFFFF" android:textSize="12sp"/>
                     </LinearLayout>
 
                     <LinearLayout android:id="@+id/catAnimations" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
