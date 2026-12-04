@@ -379,7 +379,7 @@
             android:id="@+id/shadeScrim"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#66000000" />
+            android:background="#CC05070D" />
 
         <LinearLayout
             android:id="@+id/shadePanel"
@@ -387,8 +387,7 @@
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:padding="16dp"
-            android:layout_margin="8dp"
-            android:background="@drawable/bg_settings_panel">
+            android:background="#CC0B0D14">
 
             <View
                 android:id="@+id/shadeHandle"
@@ -688,7 +687,7 @@
                             <View android:id="@+id/accentPink" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginEnd="8dp" android:background="#FF4081"/>
                             <View android:id="@+id/accentRed" android:layout_width="36dp" android:layout_height="36dp" android:background="#FF5252"/>
                         </LinearLayout>
-                        <TextView android:id="@+id/iconShapeLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Форма иконок: круглая" android:textColor="@color/white" />
+                        <TextView android:id="@+id/iconShapeLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Форма иконок: Squircle" android:textColor="@color/white" />
                         <Button android:id="@+id/iconShapeBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Форма иконок" />
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Предпросмотр формы" android:textColor="#CCFFFFFF" android:layout_marginTop="8dp"/>
                         <ImageView android:id="@+id/cornerPreviewIcon" android:layout_width="64dp" android:layout_height="64dp" android:layout_marginTop="6dp" android:layout_gravity="center_horizontal" android:src="@android:drawable/sym_def_app_icon" />
@@ -736,6 +735,7 @@
                     <LinearLayout android:id="@+id/catControl" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Центр управления" android:textColor="@color/white" android:textSize="17sp" android:textStyle="bold"/>
                         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/advancedTexturesSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Расширенные текстуры (blur, glass)" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/assistantSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Vibe Assistant по зажатию «Домой»" android:textColor="@color/white"/>
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Радиус скругления" android:textColor="#CCFFFFFF"/>
                         <SeekBar android:id="@+id/quickRadiusSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="48"/>
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Прозрачность панели" android:textColor="#CCFFFFFF"/>
