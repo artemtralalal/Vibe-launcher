@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
     private var vibeWallpaperView: VibeWallpaperView? = null
     private var pendingGestureBounceForce: Float = 0f
     private var menuIconView: View? = null
+    private var tetrisOverlay: View? = null
     private var appWidgetHost: android.appwidget.AppWidgetHost? = null
     private val APPWIDGET_HOST_ID = 1024
     private val REQ_PICK_WIDGET = 7771
@@ -1267,6 +1268,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showVolumePanel() {
         try {
+            if (!prefs.volumePanelEnabled) return
             if (!::volumePanel.isInitialized) return
             val streams = listOf(
                 R.id.volMedia to android.media.AudioManager.STREAM_MUSIC,
@@ -1342,6 +1344,7 @@ class MainActivity : AppCompatActivity() {
         powerSwitch.setOnCheckedChangeListener { _, c -> prefs.powerSaving = c; applyPowerSavingMode() }
         findViewById<Button>(R.id.powerBrightnessPermBtn).setOnClickListener { requestWriteSettingsPermission() }
         findViewById<Button>(R.id.powerBrightnessLowBtn).setOnClickListener { setLowBrightness() }
+        findViewById<SwitchMaterial?>(R.id.volumePanelSwitch)?.apply { isChecked = prefs.volumePanelEnabled; setOnCheckedChangeListener { _, c -> prefs.volumePanelEnabled = c } }
         findViewById<SwitchMaterial?>(R.id.unlockSoundSwitch)?.apply { isChecked = prefs.unlockSound; setOnCheckedChangeListener { _, c -> prefs.unlockSound = c } }
         bindSeek(findViewById(R.id.uiSoundVolumeSeek), prefs.uiSoundVolume, 0, 100) { prefs.uiSoundVolume = it }
         findViewById<SwitchMaterial?>(R.id.touchFxSwitch)?.apply { isChecked = prefs.touchFxEnabled; setOnCheckedChangeListener { _, c -> prefs.touchFxEnabled = c } }
@@ -1432,6 +1435,24 @@ class MainActivity : AppCompatActivity() {
             setOnCheckedChangeListener { _, c -> prefs.gestureBounce = c }
         }
 
+        bindSeek(findViewById(R.id.fineWindowSeek), prefs.fineWindowScale, 60, 140) { prefs.fineWindowScale = it; updateFineLabel() }
+        bindSeek(findViewById(R.id.fineCloseBounceSeek), prefs.fineCloseBounce, 0, 150) { prefs.fineCloseBounce = it; updateFineLabel() }
+        bindSeek(findViewById(R.id.fineGestureBounceSeek), prefs.fineGestureBounce, 0, 150) { prefs.fineGestureBounce = it; updateFineLabel() }
+        bindSeek(findViewById(R.id.finePreviewSpeedSeek), prefs.finePreviewSpeed, 40, 120) { prefs.finePreviewSpeed = it; updateFineLabel() }
+        updateFineLabel()
+        bindSwitch(R.id.tweakPressBreath) { prefs.tweakPressBreath = it }
+        bindSwitch(R.id.tweakPlaceWave) { prefs.tweakPlaceWave = it }
+        bindSwitch(R.id.tweakCloseSpark) { prefs.tweakCloseSpark = it }
+        bindSwitch(R.id.closeGearSpinSwitch) { prefs.closeGearSpin = it }
+        bindSeek(findViewById(R.id.closeGearDurationSeek), prefs.closeGearDuration, 120, 1120) { prefs.closeGearDuration = it }
+        bindSwitch(R.id.closePhoneSwitch) { prefs.closeCustomPhone = it }
+        bindSwitch(R.id.closeCameraSwitch) { prefs.closeCustomCamera = it }
+        bindSwitch(R.id.closeGallerySwitch) { prefs.closeCustomGallery = it }
+        bindSwitch(R.id.closeWeatherSwitch) { prefs.closeCustomWeather = it }
+        bindSwitch(R.id.closeMessagesSwitch) { prefs.closeCustomMessages = it }
+        bindSwitch(R.id.closeSecuritySwitch) { prefs.closeCustomSecurity = it }
+        findViewById<Button?>(R.id.finePreviewBtn)?.setOnClickListener { previewCloseIcons() }
+
         findViewById<SwitchMaterial>(R.id.newCloseAnimSwitch).apply {
             isChecked = prefs.newCloseAnim
             setOnCheckedChangeListener { _, c -> prefs.newCloseAnim = c; updateAnimStudioVisibility() }
@@ -1468,6 +1489,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.pickIconPackBtn).setOnClickListener { showIconPackPicker() }
         findViewById<Button>(R.id.wallpaperBtn).setOnClickListener { openWallpaperPicker() }
         findViewById<Button?>(R.id.wallpaperStyleBtn)?.setOnClickListener { showWallpaperStylePicker() }
+        findViewById<Button?>(R.id.applyWallBothBtn)?.setOnClickListener { applyWallpaperToBoth() }
         findViewById<Button?>(R.id.unlockPreviewBtn)?.setOnClickListener {
             vibeWallpaperView?.playUnlock()
             playUnlockAnimation()
@@ -1731,6 +1753,34 @@ class MainActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
+    }
+
+    private fun bindSwitch(id: Int, onChange: (Boolean) -> Unit) {
+        findViewById<SwitchMaterial?>(id)?.apply {
+            setOnCheckedChangeListener(null)
+            onChange(isChecked)
+            setOnCheckedChangeListener { _, c -> onChange(c) }
+        }
+    }
+
+    private fun updateFineLabel() {
+        findViewById<TextView?>(R.id.finePreviewLabel)?.text =
+            "Предпросмотр: окно ${prefs.fineWindowScale}% · отскок ${prefs.fineCloseBounce}% · жест ${prefs.fineGestureBounce}%"
+    }
+
+    private fun previewCloseIcons() {
+        val kinds = mutableListOf<String>()
+        if (prefs.closeGearSpin) kinds.add("gear")
+        if (prefs.closeCustomPhone) kinds.add("phone")
+        if (prefs.closeCustomCamera) kinds.add("camera")
+        if (prefs.closeCustomGallery) kinds.add("gallery")
+        if (prefs.closeCustomWeather) kinds.add("weather")
+        if (prefs.closeCustomMessages) kinds.add("messages")
+        if (prefs.closeCustomSecurity) kinds.add("security")
+        if (kinds.isEmpty()) kinds.add("gear")
+        val kind = kinds[System.currentTimeMillis().toInt().coerceAtLeast(0) % kinds.size]
+        showCloseIconOverlay(findIconViewByKey(lastLaunchKey ?: "") ?: findViewById(R.id.gridRecycler),
+            kind, (100f / prefs.finePreviewSpeed.coerceIn(40, 120)) * 1000f)
     }
 
     // ---- Lock / fullscreen / AOD ----
@@ -2909,11 +2959,53 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("Пакет иконок")
             .setItems(names) { _, which ->
-                prefs.iconPackPackage = packs[which].first
-                updateIconPackLabel()
-                loadApps()
+                val chosen = packs[which].first
+                showIconPackLoading {
+                    prefs.iconPackPackage = chosen
+                    updateIconPackLabel()
+                    loadApps()
+                    root.post { animatePlacementWave(lastLaunchKey ?: "") }
+                }
             }
             .show()
+    }
+
+    private fun showIconPackLoading(after: () -> Unit) {
+        tetrisOverlay?.let { try { root.removeView(it) } catch (_: Exception) {} }
+        val bg = View(this).apply {
+            setBackgroundColor(0xE6000000.toInt())
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        }
+        val loading = TetrisLoadingView(this).apply {
+            layoutParams = FrameLayout.LayoutParams((260 * resources.displayMetrics.density).toInt(), (260 * resources.displayMetrics.density).toInt()).apply {
+                gravity = android.view.Gravity.CENTER
+            }
+        }
+        val label = TextView(this).apply {
+            text = "Применение иконпака…"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            gravity = android.view.Gravity.CENTER
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+                gravity = android.view.Gravity.CENTER; topMargin = (150 * resources.displayMetrics.density).toInt()
+            }
+        }
+        val wrap = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            addView(bg); addView(loading); addView(label)
+            alpha = 0f
+        }
+        root.addView(wrap)
+        tetrisOverlay = wrap
+        wrap.animate().alpha(1f).setDuration(180).start()
+        loading.onDone = {
+            after()
+            wrap.animate().alpha(0f).setDuration(240).withEndAction {
+                try { root.removeView(wrap) } catch (_: Exception) {}
+                if (tetrisOverlay === wrap) tetrisOverlay = null
+            }.start()
+        }
+        loading.start()
     }
 
     private fun openWallpaperPicker() {
@@ -2956,6 +3048,24 @@ class MainActivity : AppCompatActivity() {
             wallpaperBlurView?.isVisible = false
         }
         updateWallpaperStyleLabel()
+    }
+
+    private fun applyWallpaperToBoth() {
+        try {
+            val dm = resources.displayMetrics
+            val bmp = vibeWallpaperView?.snapshot(dm.widthPixels, dm.heightPixels)
+                ?: monochromeBitmap(prefs.monoWallpaperStyle)
+            val wm = WallpaperManager.getInstance(this)
+            val flags = WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                wm.setBitmap(bmp, null, true, flags)
+            } else {
+                @Suppress("DEPRECATION") wm.setBitmap(bmp)
+            }
+            android.widget.Toast.makeText(this, "Обои применены к столу и экрану блокировки", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(this, "Не удалось применить обои", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun updateWallpaperStyleLabel() {
@@ -3387,6 +3497,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.catRowShade).setOnClickListener { showSettingsCategory("shade") }
         findViewById<View>(R.id.catRowThemes).setOnClickListener { showSettingsCategory("themes") }
         findViewById<View>(R.id.catRowAnimations).setOnClickListener { showSettingsCategory("animations") }
+        findViewById<View>(R.id.catRowFine).setOnClickListener { showSettingsCategory("fine") }
         findViewById<View>(R.id.catRowHome).setOnClickListener { showSettingsCategory("home") }
         findViewById<View>(R.id.catRowDock).setOnClickListener { showSettingsCategory("dock") }
         findViewById<View>(R.id.catRowScreen).setOnClickListener { showSettingsCategory("screen") }
@@ -3547,6 +3658,7 @@ class MainActivity : AppCompatActivity() {
         R.id.catRowShade to "Шторка уведомлений",
         R.id.catRowThemes to "Темы",
         R.id.catRowAnimations to "Анимации",
+        R.id.catRowFine to "Тонкая анимация",
         R.id.catRowHome to "Рабочий стол",
         R.id.catRowDock to "Док-бар",
         R.id.catRowScreen to "Экран",
@@ -3580,6 +3692,7 @@ class MainActivity : AppCompatActivity() {
             Triple(R.id.catRowShade, "shade", 0xFFFFAB91.toInt()),
             Triple(R.id.catRowThemes, "themes", 0xFFF48FB1.toInt()),
             Triple(R.id.catRowAnimations, "anim", 0xFFFFD54F.toInt()),
+            Triple(R.id.catRowFine, "style", 0xFFFF8A80.toInt()),
             Triple(R.id.catRowHome, "home", 0xFFA5D6A7.toInt()),
             Triple(R.id.catRowDock, "dock", 0xFF80DEEA.toInt()),
             Triple(R.id.catRowScreen, "screen", 0xFF9FA8DA.toInt()),
@@ -3630,6 +3743,7 @@ class MainActivity : AppCompatActivity() {
             "shade" to (R.id.catShade to "Шторка уведомлений"),
             "themes" to (R.id.catThemes to "Темы"),
             "animations" to (R.id.catAnimations to "Анимации"),
+            "fine" to (R.id.catFine to "Тонкая анимация"),
             "home" to (R.id.catHome to "Рабочий стол"),
             "dock" to (R.id.catDock to "Док-бар"),
             "screen" to (R.id.catScreen to "Экран"),
@@ -3654,15 +3768,15 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.90-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.91-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
-                • Категория «Стиль и обои»: ColorOS-градиенты, 3D Луна, 3D Земля, пузырь Meizu, ч/б и системные.
-                • Луна/Земля реагируют на время суток; при разблокировке камера приближается к кратерам/горам.
-                • Жидкие фигуры на оверлее блокировки, раздвигаются при разблокировке; обои двигаются при смене страниц.
-                • Контекстное меню выплывает из иконки: иконка увеличивается, фон размывается, пункты нарисованы вручную.
-                • Удаление/уборка с стола: меню держится секунду, затем иконка взрывается. Волна при установке иконки.
-                • HyperOS 4 beta 2 — вторая версия анимации разблокировки.
-                • Отскок после жеста домой теперь ждёт возврата на рабочий стол.
+                • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
+                • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
+                • Живые обои применяются и к столу, и к экрану блокировки кнопкой в «Стиль и обои».
+                • Мини-громкость можно выключить в «Звуке».
+                • Три фишки анимаций иконок + кастомные иконки закрытия (шестерёнка, телефон, камера, галерея, погода, сообщения, безопасность) с длительностью прокрутки.
+                • Первый запуск — 5 страниц онбординга со светлым режимом и красивой анимацией входа.
+                • Горизонтальный режим и Duo удалены; HyperOS 4 beta 2 доступна.
             """.trimIndent()
         } catch (_: Exception) { }
     }
@@ -3822,7 +3936,7 @@ class MainActivity : AppCompatActivity() {
         val view = lastLaunchKey?.let { findIconViewByKey(it) }
             ?: (0 until gridRecycler.childCount).map { gridRecycler.getChildAt(it) }.firstOrNull { it != null && it.alpha > 0f }
             ?: return
-        val force = strength.coerceIn(0.15f, 1.5f)
+        val force = (strength * (prefs.fineGestureBounce / 60f)).coerceIn(0.15f, 1.6f)
         view.animate().cancel()
         val squash = 1f - 0.16f * force
         val lift = dp(8) * force
@@ -4520,6 +4634,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupWelcome() {
         val overlay = findViewById<View>(R.id.welcomeOverlay)
+        if (!prefs.welcomeDone) {
+            overlay.isVisible = false
+            val onboarding = OnboardingView(this, prefs) {
+                if (!prefs.homeIconsFromDrawer) root.post { applyAutoLayout() }
+                root.post { renderCurrentPage(); renderDock() }
+            }
+            onboarding.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            root.addView(onboarding)
+            onboarding.bringToFront()
+            return
+        }
         val start = findViewById<View>(R.id.welcomeStartBtn)
         val choices = findViewById<View>(R.id.welcomeChoices)
         val autoBtn = findViewById<View>(R.id.welcomeAutoBtn)
@@ -5837,7 +5962,8 @@ class MainActivity : AppCompatActivity() {
         menuIconView = view
         view.animate().cancel()
         view.pivotX = view.width / 2f; view.pivotY = view.height / 2f
-        view.animate().scaleX(1.18f).scaleY(1.18f).setDuration(260)
+        val breath = if (prefs.tweakPressBreath) 1.18f else 1.06f
+        view.animate().scaleX(breath).scaleY(breath).setDuration(260)
             .setInterpolator(OvershootInterpolator(1.6f)).start()
 
         val menuColors = intArrayOf(
@@ -6252,6 +6378,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun animatePlacementWave(key: String) {
+        if (!prefs.tweakPlaceWave) return
         val target = findIconViewByKey(key) ?: return
         val loc = IntArray(2); target.getLocationOnScreen(loc)
         val cx = loc[0] + target.width / 2f
@@ -6768,8 +6895,9 @@ class MainActivity : AppCompatActivity() {
 
         val tX = endCx - startCx + prefs.closeTranslateX
         val tY = endCy - startCy
-        val sX = (endW / screenW).coerceAtLeast(0.08f)
-        val sY = (endH / screenH).coerceAtLeast(0.08f)
+        val fineScale = prefs.fineWindowScale / 100f
+        val sX = ((endW / screenW) * fineScale).coerceAtLeast(0.08f)
+        val sY = ((endH / screenH) * fineScale).coerceAtLeast(0.08f)
 
         val targetView = lastLaunchKey?.let { findIconViewByKey(it) }
         val closingKey = lastLaunchKey
@@ -6950,10 +7078,51 @@ class MainActivity : AppCompatActivity() {
                 }.start()
         }
     }
+    private fun closeIconKindFor(key: String?): String? {
+        if (key == null) return null
+        val pkg = findApp(key)?.packageName.orEmpty()
+        return when {
+            prefs.closeCustomPhone && (pkg.contains("dialer") || pkg.contains("phone") || key.contains("Phone", true)) -> "phone"
+            prefs.closeCustomCamera && (pkg.contains("camera") || key.contains("Camera", true)) -> "camera"
+            prefs.closeCustomGallery && (pkg.contains("gallery") || pkg.contains("photos") || key.contains("Gallery", true)) -> "gallery"
+            prefs.closeCustomWeather && (pkg.contains("weather") || key.contains("Weather", true)) -> "weather"
+            prefs.closeCustomMessages && (pkg.contains("message") || pkg.contains("sms") || key.contains("Messages", true)) -> "messages"
+            prefs.closeCustomSecurity && (pkg.contains("security") || key.contains("Security", true)) -> "security"
+            prefs.closeGearSpin -> "gear"
+            else -> null
+        }
+    }
+
+    private fun showCloseIconOverlay(anchor: View, kind: String, duration: Float) {
+        val loc = IntArray(2); anchor.getLocationOnScreen(loc)
+        val size = anchor.width.coerceAtLeast(dp(48))
+        val iv = VibeIconView(this).apply {
+            this.kind = kind
+            tint = 0xFFFFFFFF.toInt()
+            elevation = 200f
+            alpha = 0f; scaleX = 0.6f; scaleY = 0.6f
+            layoutParams = FrameLayout.LayoutParams(size, size).apply {
+                leftMargin = loc[0]; topMargin = loc[1]
+            }
+        }
+        root.addView(iv)
+        iv.animate().alpha(1f).scaleX(1.25f).scaleY(1.25f).setDuration(160)
+            .setInterpolator(OvershootInterpolator(1.8f)).withEndAction {
+                iv.animate().rotation(360f).scaleX(0.9f).scaleY(0.9f)
+                    .setDuration(duration.toLong().coerceAtLeast(120L))
+                    .setInterpolator(DecelerateInterpolator(2.2f))
+                    .withEndAction {
+                        iv.animate().alpha(0f).scaleX(0.5f).scaleY(0.5f).setDuration(140)
+                            .withEndAction { try { root.removeView(iv) } catch (_: Exception) {} }.start()
+                    }.start()
+            }.start()
+    }
+
     private fun bounceTargetIcon(key: String?, arriveRotX: Float = 0f, arriveRotY: Float = 0f, arriveRz: Float = 0f) {
         if (key == null) return
         val view = findIconViewByKey(key) ?: return
-        val overshoot = prefs.closeOvershoot.coerceIn(0f, 1.5f)
+        closeIconKindFor(key)?.let { kind -> showCloseIconOverlay(view, kind, prefs.closeGearDuration.toFloat()) }
+        val overshoot = (prefs.closeOvershoot * (prefs.fineCloseBounce / 60f)).coerceIn(0f, 1.5f)
         val arcOn = prefs.closeArcHeight > 10f
         val newClose = prefs.newCloseAnim
         val iconScale = if (newClose) prefs.closeIconScale.coerceIn(50, 100) / 100f else 1f
