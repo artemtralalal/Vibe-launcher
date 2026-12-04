@@ -4005,7 +4005,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.01-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.02-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -4013,6 +4013,7 @@ class MainActivity : AppCompatActivity() {
                 • Мини-громкость можно выключить в «Звуке».
                 • Три фишки анимаций иконок + кастомные иконки закрытия (шестерёнка, телефон, камера, галерея, погода, сообщения, безопасность) с длительностью прокрутки.
                 • Первый запуск — 5 страниц онбординга со светлым режимом и красивой анимацией входа.
+                • Совместимость с Android 8 (Honor 8C): largeHeap, меньше частиц и bitmap, защита blur API 31, безопасное завершение онбординга.
                 • Исправлены анимации закрытия жестом: эффекты теперь запускаются в точке приземления окна даже без найденной иконки.
                 • Глаз-O стал маленькой чистой буквой O; карточки выбора стола получили подписи и разные анимации; Next рядом с названием, 5 тапов для салюта и отдельная кнопка «Продолжить».
                 • По умолчанию иконки — squircle. Центр управления на весь экран с blur и широкими плитками 2×2. Шторка уведомлений тёмная, на весь экран, с размытием и частицами при очистке.
@@ -5092,10 +5093,12 @@ class MainActivity : AppCompatActivity() {
         if (!prefs.welcomeDone) {
             overlay.isVisible = false
             val onboarding = VibeOnboarding(this, prefs) {
-                if (!prefs.homeIconsFromDrawer && pages.all { p -> p.all { it == null } }) {
-                    root.post { applyAutoLayout() }
-                }
-                root.post { renderCurrentPage(); renderDock() }
+                try {
+                    if (!prefs.homeIconsFromDrawer && pages.all { p -> p.all { it == null } }) {
+                        root.post { try { applyAutoLayout() } catch (_: Exception) {} }
+                    }
+                    root.post { try { renderCurrentPage(); renderDock() } catch (_: Exception) {} }
+                } catch (_: Exception) {}
             }
             onboarding.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
             root.addView(onboarding)
