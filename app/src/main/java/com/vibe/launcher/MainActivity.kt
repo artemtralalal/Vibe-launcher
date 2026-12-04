@@ -3772,7 +3772,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.93-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.94-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -3780,6 +3780,8 @@ class MainActivity : AppCompatActivity() {
                 • Мини-громкость можно выключить в «Звуке».
                 • Три фишки анимаций иконок + кастомные иконки закрытия (шестерёнка, телефон, камера, галерея, погода, сообщения, безопасность) с длительностью прокрутки.
                 • Первый запуск — 5 страниц онбординга со светлым режимом и красивой анимацией входа.
+                • Исправлена потеря иконок после перехода на портретный режим: раскладка теперь берётся из любого сохранённого режима (portrait/landscape/desktop).
+                • Онбординг больше не очищает существующую раскладку.
                 • Горизонтальный режим и Duo удалены; HyperOS 4 beta 2 доступна.
             """.trimIndent()
         } catch (_: Exception) { }
@@ -4641,7 +4643,9 @@ class MainActivity : AppCompatActivity() {
         if (!prefs.welcomeDone) {
             overlay.isVisible = false
             val onboarding = OnboardingView(this, prefs) {
-                if (!prefs.homeIconsFromDrawer) root.post { applyAutoLayout() }
+                if (!prefs.homeIconsFromDrawer && pages.all { p -> p.all { it == null } }) {
+                    root.post { applyAutoLayout() }
+                }
                 root.post { renderCurrentPage(); renderDock() }
             }
             onboarding.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
@@ -5391,6 +5395,24 @@ class MainActivity : AppCompatActivity() {
         try { loadApps(addMissingToHome = action == Intent.ACTION_PACKAGE_ADDED, addedPackage = if (action == Intent.ACTION_PACKAGE_ADDED) pkg else null) } catch (_: Exception) {}
     }
 
+    private fun savedPagesFor(mode: String): List<List<String?>> {
+        val modes = listOf(mode, "portrait", "landscape", "desktop").distinct()
+        for (m in modes) {
+            val p = prefs.loadPages(m)
+            if (p.isNotEmpty()) return p
+        }
+        return emptyList()
+    }
+
+    private fun savedDockFor(mode: String): List<String> {
+        val modes = listOf(mode, "portrait", "landscape", "desktop").distinct()
+        for (m in modes) {
+            val d = prefs.loadDockOrder(m)
+            if (d.isNotEmpty()) return d
+        }
+        return emptyList()
+    }
+
     private fun loadApps(addMissingToHome: Boolean = false, addedPackage: String? = null) {
         val pack = prefs.iconPackPackage
         Thread {
@@ -5416,12 +5438,12 @@ class MainActivity : AppCompatActivity() {
                         allApps.clear()
                         allApps.addAll(apps)
                         val byKey = apps.associateBy { it.key }
-                        if (prefs.layoutInitialized) {
+                        if (prefs.layoutInitialized || savedPagesFor(mode).isNotEmpty()) {
                             val mode = layoutMode()
-                            val savedDock = prefs.loadDockOrder(mode).mapNotNull { byKey[it] }.distinctBy { it.key }.take(4)
+                            val savedDock = savedDockFor(mode).mapNotNull { byKey[it] }.distinctBy { it.key }.take(4)
                             for (i in 0 until 4) dockApps[i] = savedDock.getOrNull(i)
                             val used = dockApps.filterNotNull().map { it.key }.toMutableSet()
-                            val savedPages = prefs.loadPages(mode)
+                            val savedPages = savedPagesFor(mode)
                             pages.clear()
                             if (savedPages.isNotEmpty()) {
                                 savedPages.forEach { pageKeys ->
@@ -6561,10 +6583,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadLayoutForMode(mode: String) {
         val byKey = allApps.associateBy { it.key }
-        val savedDock = prefs.loadDockOrder(mode).mapNotNull { byKey[it] }.distinctBy { it.key }.take(4)
+        val savedDock = savedDockFor(mode).mapNotNull { byKey[it] }.distinctBy { it.key }.take(4)
         for (i in 0 until 4) dockApps[i] = savedDock.getOrNull(i)
         val used = dockApps.filterNotNull().map { it.key }.toMutableSet()
-        val savedPages = prefs.loadPages(mode)
+        val savedPages = savedPagesFor(mode)
         pages.clear()
         if (savedPages.isNotEmpty()) {
             savedPages.forEach { pageKeys ->
