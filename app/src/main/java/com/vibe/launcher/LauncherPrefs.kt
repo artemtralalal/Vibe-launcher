@@ -109,6 +109,62 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getBoolean("hyperos4_beta2", false)
         set(v) = prefs.edit().putBoolean("hyperos4_beta2", v).apply()
 
+    var volumePanelEnabled: Boolean
+        get() = prefs.getBoolean("volume_panel_enabled", true)
+        set(v) = prefs.edit().putBoolean("volume_panel_enabled", v).apply()
+
+    var lightMode: Boolean
+        get() = prefs.getBoolean("light_mode", false)
+        set(v) = prefs.edit().putBoolean("light_mode", v).apply()
+
+    var fineWindowScale: Int
+        get() = prefs.getInt("fine_window_scale", 100)
+        set(v) = prefs.edit().putInt("fine_window_scale", v.coerceIn(60, 140)).apply()
+    var fineCloseBounce: Int
+        get() = prefs.getInt("fine_close_bounce", 60)
+        set(v) = prefs.edit().putInt("fine_close_bounce", v.coerceIn(0, 150)).apply()
+    var fineGestureBounce: Int
+        get() = prefs.getInt("fine_gesture_bounce", 60)
+        set(v) = prefs.edit().putInt("fine_gesture_bounce", v.coerceIn(0, 150)).apply()
+    var finePreviewSpeed: Int
+        get() = prefs.getInt("fine_preview_speed", 100)
+        set(v) = prefs.edit().putInt("fine_preview_speed", v.coerceIn(40, 180)).apply()
+
+    var tweakPressBreath: Boolean
+        get() = prefs.getBoolean("tweak_press_breath", true)
+        set(v) = prefs.edit().putBoolean("tweak_press_breath", v).apply()
+    var tweakPlaceWave: Boolean
+        get() = prefs.getBoolean("tweak_place_wave", true)
+        set(v) = prefs.edit().putBoolean("tweak_place_wave", v).apply()
+    var tweakCloseSpark: Boolean
+        get() = prefs.getBoolean("tweak_close_spark", true)
+        set(v) = prefs.edit().putBoolean("tweak_close_spark", v).apply()
+
+    var closeGearSpin: Boolean
+        get() = prefs.getBoolean("close_gear_spin", false)
+        set(v) = prefs.edit().putBoolean("close_gear_spin", v).apply()
+    var closeGearDuration: Int
+        get() = prefs.getInt("close_gear_duration", 420)
+        set(v) = prefs.edit().putInt("close_gear_duration", v.coerceIn(120, 1200)).apply()
+    var closeCustomPhone: Boolean
+        get() = prefs.getBoolean("close_custom_phone", false)
+        set(v) = prefs.edit().putBoolean("close_custom_phone", v).apply()
+    var closeCustomCamera: Boolean
+        get() = prefs.getBoolean("close_custom_camera", false)
+        set(v) = prefs.edit().putBoolean("close_custom_camera", v).apply()
+    var closeCustomGallery: Boolean
+        get() = prefs.getBoolean("close_custom_gallery", false)
+        set(v) = prefs.edit().putBoolean("close_custom_gallery", v).apply()
+    var closeCustomWeather: Boolean
+        get() = prefs.getBoolean("close_custom_weather", false)
+        set(v) = prefs.edit().putBoolean("close_custom_weather", v).apply()
+    var closeCustomMessages: Boolean
+        get() = prefs.getBoolean("close_custom_messages", false)
+        set(v) = prefs.edit().putBoolean("close_custom_messages", v).apply()
+    var closeCustomSecurity: Boolean
+        get() = prefs.getBoolean("close_custom_security", false)
+        set(v) = prefs.edit().putBoolean("close_custom_security", v).apply()
+
     var newCloseAnim: Boolean
         get() = prefs.getBoolean("new_close_anim", true)
         set(v) = prefs.edit().putBoolean("new_close_anim", v).apply()
@@ -276,9 +332,9 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getInt("liquid_wobble_i", 50)
         set(v) = prefs.edit().putInt("liquid_wobble_i", v.coerceIn(0, 100)).apply()
 
-    var lightMode: Boolean
-        get() = prefs.getBoolean("light_mode", false)
-        set(v) = prefs.edit().putBoolean("light_mode", v).apply()
+    var homeIconsFromDrawer: Boolean
+        get() = prefs.getBoolean("home_icons_from_drawer", true)
+        set(v) = prefs.edit().putBoolean("home_icons_from_drawer", v).apply()
 
     var animPreset: String
         get() = prefs.getString("anim_preset", "custom") ?: "custom" // custom | genie
