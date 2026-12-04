@@ -13,6 +13,7 @@ import android.text.method.ScrollingMovementMethod
 import android.view.Gravity
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -60,13 +61,38 @@ class VibeOnboarding(
 
     private fun show(s: Int) {
         step = s
-        when (s) {
-            0 -> swap(SplashScene { show(1) })
-            1 -> swap(GreetingScene { show(2) })
-            2 -> swap(DesktopChoiceScene { show(3) })
-            3 -> swap(AgreementScene { show(4) })
-            4 -> swap(PresentationScene { show(5) })
-            5 -> swap(FinalScene { finish() })
+        try {
+            when (s) {
+                0 -> swap(SplashScene { show(1) })
+                1 -> swap(GreetingScene { show(2) })
+                2 -> swap(DesktopChoiceScene { show(3) })
+                3 -> swap(AgreementScene { show(4) })
+                4 -> swap(PresentationScene { show(5) })
+                5 -> swap(FinalScene { finish() })
+            }
+        } catch (t: Throwable) {
+            // Last-resort screen for old devices - never leave the user stuck.
+            val fallback = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setBackgroundColor(0xFF06070D.toInt())
+                setPadding(dp(24), dp(24), dp(24), dp(24))
+                addView(TextView(context).apply {
+                    text = "Vibe Launcher"; setTextColor(Color.WHITE); textSize = 24f
+                    gravity = Gravity.CENTER; setTypeface(typeface, android.graphics.Typeface.BOLD)
+                })
+                addView(TextView(context).apply {
+                    text = "Не удалось показать экран настройки. Нажмите «Продолжить», чтобы открыть рабочий стол."
+                    setTextColor(0xAAFFFFFF.toInt()); textSize = 14f; gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) }
+                })
+                addView(Button(context).apply {
+                    text = "Продолжить"
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(54)).apply { topMargin = dp(30) }
+                    setOnClickListener { finish() }
+                })
+            }
+            swap(fallback)
         }
     }
 
@@ -336,39 +362,53 @@ class VibeOnboarding(
         }
     }
 
-    // ---------- Scene 4: agreement with scroll-to-enable ----------
+    // ---------- Scene 4: agreement, simplified for older devices ----------
     private inner class AgreementScene(next: () -> Unit) : LinearLayout(context) {
         init {
-            orientation = VERTICAL; setBackgroundColor(0xFF05120C.toInt())
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setBackgroundColor(0xFF05120C.toInt())
+            setPadding(dp(20), dp(24), dp(20), dp(24))
+
             val shield = VibeIconView(context).apply {
                 kind = "shield"; tint = 0xFF69F0AE.toInt()
-                layoutParams = LayoutParams(dp(92), dp(92)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(24) }
+                layoutParams = LayoutParams(dp(72), dp(72)).apply { gravity = Gravity.CENTER_HORIZONTAL }
             }
             addView(shield)
-            val sv = ScrollView(context).apply {
-                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { setMargins(dp(20), dp(16), dp(20), dp(8)) }
-                setBackgroundColor(0x1122AA66)
+
+            val title = TextView(context).apply {
+                text = "Соглашение Vibe Launcher"
+                setTextColor(Color.WHITE); textSize = 18f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                gravity = Gravity.CENTER
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) }
             }
+            addView(title)
+
+            val document = (
+                "Политика конфиденциальности. Настройки, раскладка иконок и стили хранятся только на этом устройстве и не отправляются на сервер.\n\n" +
+                "Условия использования. Вы свободно настраиваете стол, обои и анимации.\n\n" +
+                "Обрабатываемые данные. Уведомления — через разрешение Notification Listener. Доступ к камере и местоположению запрашивается только когда включена соответствующая функция.\n\n" +
+                "Разрешения. Отказ от необязательных разрешений не блокирует работу лаунчера.\n"
+                )
             val text = TextView(context).apply {
-                text = ("Соглашение Vibe Launcher\n\n" +
-                    "1. Политика конфиденциальности. Лаунчер хранит настройки, расположение иконок и выбранные стили локально на устройстве. Данные не отправляются на сервер.\n\n" +
-                    "2. Условия использования. Вы можете свободно настраивать рабочий стол, обои и анимации. Не используйте лаунчер для скрытого наблюдения за другими людьми.\n\n" +
-                    "3. Обрабатываемые данные. Для показа уведомлений используется разрешение Notification Listener. Для жестового centrally — разрешениеAccessibility. Для камеры и местоположения доступ запрашивается только при включении соответствующей функции.\n\n" +
-                    "4. Разрешения. Отказ от необязательных разрешений (камера, местоположение) не блокирует работу лаунчера.\n\n" +
-                    "5. Прокрутите этот документ до конца, чтобы продолжить.\n")
-                setTextColor(0xCCFFFFFF.toInt()); textSize = 14f
-                movementMethod = ScrollingMovementMethod()
+                this.text = document
+                setTextColor(0xCCFFFFFF.toInt()); textSize = 13f
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { setMargins(0, dp(12), 0, dp(12)) }
             }
-            sv.addView(text); addView(sv)
-            val btn = GlassButton(context, "Продолжить").apply {
-                layoutParams = LayoutParams(dp(280), dp(60)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(24) }
-                alpha = 0.3f; isEnabled = false; onClick = next
+            addView(text)
+
+            val btn = Button(context).apply {
+                text = "Продолжить"
+                setTextColor(Color.WHITE)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 28f * resources.displayMetrics.density
+                    setColor(0xFF2E7D32.toInt())
+                }
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(56)).apply { gravity = Gravity.CENTER_HORIZONTAL }
+                setOnClickListener { next() }
             }
             addView(btn)
-            sv.viewTreeObserver.addOnScrollChangedListener {
-                if (sv.scrollY + sv.height >= text.height - dp(8)) btn.alpha = 1f; btn.isEnabled = true
-                if (text.height <= sv.height) { btn.alpha = 1f; btn.isEnabled = true }
-            }
         }
     }
 
