@@ -98,12 +98,12 @@ class VibeOnboarding(
             ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 620
                 addUpdateListener { open = it.animatedValue as Float; invalidate() }
-                addListener(object : android.animation.Animator.AnimatorListenerAdapter() {
+                addListener(object : android.animation.AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: android.animation.Animator) {
                         ValueAnimator.ofFloat(0f, 1f, 0f, 1f, 0f).apply {
                             duration = 620
                             addUpdateListener { blink = it.animatedValue as Float; invalidate() }
-                            addListener(object : android.animation.Animator.AnimatorListenerAdapter() {
+                            addListener(object : android.animation.AnimatorListenerAdapter() {
                                 override fun onAnimationEnd(animation: android.animation.Animator) {
                                     animate().alpha(0f).setDuration(220).withEndAction { done?.invoke() }.start()
                                 }
@@ -193,7 +193,7 @@ class VibeOnboarding(
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = 33f * resources.displayMetrics.density
                 setColor(0xCC2962FF.toInt())
-                setStroke((2 * resources.displayMetrics.density).toInt(), 0x99FFFFFF)
+                setStroke((2 * resources.displayMetrics.density).toInt(), 0x99FFFFFF.toInt())
             }
             setOnClickListener { onClick?.invoke() }
         }
@@ -292,8 +292,8 @@ class VibeOnboarding(
             p.color = 0x55FFFFFF
             c.drawRoundRect(24f * d, height - 52f * d, width - 24f * d, height - 22f * d, 14f * d, 14f * d, p)
             if (withDrawer) {
-                p.color = 0x99FFFFFF
-                c.drawRect(0f, height - 4f, width, height.toFloat(), p)
+                p.color = 0x99FFFFFF.toInt()
+                c.drawRect(0f, height - 4f, width.toFloat(), height.toFloat(), p)
             }
         }
     }
@@ -395,7 +395,7 @@ class VibeOnboarding(
                     p.color = 0x33FFFFFF; c.drawRoundRect(RectF(32f * d, 26f * d, width - 32f * d, height - 26f * d), 22f * d, 22f * d, p)
                     for (i in 0..5) {
                         val x = 48f * d + (i % 3) * 78f * d; val y = 60f * d + (i / 3) * 66f * d
-                        p.color = if (i == 2) 0xFFFFD54F.toInt() else 0x99FFFFFF
+                        p.color = if (i == 2) 0xFFFFD54F.toInt() else 0x99FFFFFF.toInt()
                         c.drawCircle(x, y, 18f * d, p)
                     }
                 }
