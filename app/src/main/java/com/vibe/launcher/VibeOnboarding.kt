@@ -1,7 +1,6 @@
 package com.vibe.launcher
 
 import android.animation.ValueAnimator
-import android.annotation.RequiresApi
 import android.app.Activity
 import android.graphics.RenderEffect
 import android.graphics.Shader
@@ -45,12 +44,12 @@ class VibeOnboarding(
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    @RequiresApi(31)
+
     private fun applyBlurEffect(v: View, radius: Float) {
         v.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
     }
 
-    @RequiresApi(31)
+
     private fun clearBlurEffect(v: View) { v.setRenderEffect(null) }
     private fun swap(view: View) {
         scene.removeAllViews()
