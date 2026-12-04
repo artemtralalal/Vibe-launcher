@@ -71,7 +71,7 @@ class VibeOnboarding(
     // ---------- Scene 1: O eye + particle logo + glass button ----------
     private inner class SplashScene(private val next: () -> Unit) : FrameLayout(context) {
         private val eye = EyeView(context).apply {
-            layoutParams = LayoutParams(dp(220), dp(220)).apply { gravity = Gravity.CENTER; topMargin = -dp(190) }
+            layoutParams = LayoutParams(dp(120), dp(120)).apply { gravity = Gravity.CENTER; topMargin = -dp(150) }
         }
         private val logo = ParticleWordView(context).apply {
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(170)).apply { gravity = Gravity.CENTER; topMargin = dp(40) }
@@ -117,19 +117,19 @@ class VibeOnboarding(
         override fun onDraw(c: Canvas) {
             super.onDraw(c)
             val cx = width / 2f; val cy = height / 2f
-            val r = minOf(width, height) * 0.34f * open
-            val h = r * (0.12f + blink * 0.88f)
-            paint.color = 0xFFFFFFFF.toInt()
+            val r = minOf(width, height) * 0.30f * open
+            val squash = 1f - blink * 0.86f
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 12f * resources.displayMetrics.density
-            c.drawCircle(cx, cy, r, paint)
-            paint.style = Paint.Style.FILL
-            paint.color = 0xFF448AFF.toInt()
-            c.drawCircle(cx, cy, r * 0.42f, paint)
+            paint.strokeWidth = 9f * resources.displayMetrics.density
             paint.color = 0xFFFFFFFF.toInt()
-            c.drawCircle(cx, cy, h * 0.22f, paint)
-            c.drawRect(cx - r, cy - h, cx + r, cy - h * 0.55f, paint)
-            c.drawRect(cx - r, cy + h * 0.55f, cx + r, cy + h, paint)
+            c.save()
+            c.translate(cx, cy)
+            c.scale(1f, squash)
+            c.drawCircle(0f, 0f, r, paint)
+            paint.color = 0x66448AFF.toInt()
+            paint.strokeWidth = 3f * resources.displayMetrics.density
+            c.drawCircle(0f, 0f, r * 0.74f, paint)
+            c.restore()
         }
     }
 
@@ -246,6 +246,20 @@ class VibeOnboarding(
             all.onSelect = { all.chosen = true; drawer.chosen = false; prefs.homeIconsFromDrawer = false; invalidate() }
             drawer.onSelect = { drawer.chosen = true; all.chosen = false; prefs.homeIconsFromDrawer = true; invalidate() }
             row.addView(all); row.addView(drawer); addView(row)
+            val captions = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER }
+            val c1 = TextView(context).apply {
+                text = "Все иконки на столах"; setTextColor(if (all.chosen) Color.WHITE else 0x99FFFFFF.toInt())
+                textSize = 12f; gravity = Gravity.CENTER
+                layoutParams = LayoutParams(dp(150), LayoutParams.WRAP_CONTENT).apply { setMargins(dp(8), dp(6), dp(8), 0) }
+            }
+            val c2 = TextView(context).apply {
+                text = "Меню приложений"; setTextColor(if (drawer.chosen) Color.WHITE else 0x99FFFFFF.toInt())
+                textSize = 12f; gravity = Gravity.CENTER
+                layoutParams = LayoutParams(dp(150), LayoutParams.WRAP_CONTENT).apply { setMargins(dp(8), dp(6), dp(8), 0) }
+            }
+            all.onSelect = { all.chosen = true; drawer.chosen = false; prefs.homeIconsFromDrawer = false; c1.setTextColor(Color.WHITE); c2.setTextColor(0x99FFFFFF.toInt()); invalidate() }
+            drawer.onSelect = { drawer.chosen = true; all.chosen = false; prefs.homeIconsFromDrawer = true; c2.setTextColor(Color.WHITE); c1.setTextColor(0x99FFFFFF.toInt()); invalidate() }
+            captions.addView(c1); captions.addView(c2); addView(captions)
             addView(GlassButton(context, "Продолжить").apply {
                 layoutParams = LayoutParams(dp(280), dp(62)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(28) }
                 alpha = 1f
@@ -280,21 +294,34 @@ class VibeOnboarding(
             c.drawRoundRect(r, 26f * d, 26f * d, p)
             p.shader = null; p.style = Paint.Style.FILL
             p.color = 0xFF11131C.toInt(); c.drawRoundRect(RectF(14f, 14f, width - 14f, height - 14f), 22f * d, 22f * d, p)
-            val shift = (page % 1f) * 46f * d
-            for (i in 0..11) {
-                val col = i % 3; val row = i / 3
-                val x = 28f * d + col * 36f * d - shift
-                val y = 66f * d + row * 40f * d
-                if (x < 18f * d || x > width - 40f * d) continue
-                p.color = Color.HSVToColor(floatArrayOf(((i * 47) % 360).toFloat(), 0.6f, 0.95f))
-                c.drawRoundRect(x, y, x + 26f * d, y + 26f * d, 8f * d, 8f * d, p)
+            if (withDrawer) {
+                for (i in 0..2) {
+                    p.color = Color.HSVToColor(floatArrayOf(((i * 67) % 360).toFloat(), 0.6f, 0.95f))
+                    c.drawRoundRect(32f * d + i * 38f * d, 72f * d, 56f * d + i * 38f * d, 96f * d, 8f * d, 8f * d, p)
+                }
+                val rise = (page % 1f) * 150f * d
+                p.color = 0xDD151A26.toInt()
+                c.drawRoundRect(18f * d, height - 20f * d - rise, width - 18f * d, height - 18f * d, 16f * d, 16f * d, p)
+                for (i in 0..8) {
+                    p.color = Color.HSVToColor(floatArrayOf(((i * 41) % 360).toFloat(), 0.5f, 0.9f))
+                    val x = 30f * d + (i % 3) * 36f * d
+                    val y = height - 14f * d - rise + (i / 3) * 28f * d
+                    if (y < 0f) continue
+                    c.drawCircle(x, y, 9f * d, p)
+                }
+            } else {
+                val shift = (page % 1f) * 46f * d
+                for (i in 0..11) {
+                    val col = i % 3; val row = i / 3
+                    val x = 28f * d + col * 36f * d - shift
+                    val y = 66f * d + row * 40f * d
+                    if (x < 18f * d || x > width - 40f * d) continue
+                    p.color = Color.HSVToColor(floatArrayOf(((i * 47) % 360).toFloat(), 0.6f, 0.95f))
+                    c.drawRoundRect(x, y, x + 26f * d, y + 26f * d, 8f * d, 8f * d, p)
+                }
             }
             p.color = 0x55FFFFFF
             c.drawRoundRect(24f * d, height - 52f * d, width - 24f * d, height - 22f * d, 14f * d, 14f * d, p)
-            if (withDrawer) {
-                p.color = 0x99FFFFFF.toInt()
-                c.drawRect(0f, height - 4f, width.toFloat(), height.toFloat(), p)
-            }
         }
     }
 
@@ -405,7 +432,7 @@ class VibeOnboarding(
 
     // ---------- Scene 6: final splash with Next easter egg ----------
     private inner class FinalScene(private val done: () -> Unit) : FrameLayout(context) {
-        private val eye = EyeView(context).apply { layoutParams = LayoutParams(dp(150), dp(150)).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; topMargin = dp(110) } }
+        private val eye = EyeView(context).apply { layoutParams = LayoutParams(dp(96), dp(96)).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; topMargin = dp(110) } }
         private val brand = TextView(context).apply {
             text = "Vibe Launcher"; setTextColor(Color.WHITE); textSize = 26f
             gravity = Gravity.CENTER; alpha = 0f
@@ -428,17 +455,31 @@ class VibeOnboarding(
             postDelayed({ next.animate().alpha(1f).translationY(0f).setDuration(500).start() }, 2000)
         }
         private val next = TextView(context).apply {
-            text = "Next"; setTextColor(0xFF448AFF.toInt()); textSize = 26f; gravity = Gravity.CENTER
-            setTypeface(typeface, android.graphics.Typeface.BOLD); alpha = 0f; translationY = dp(80).toFloat()
-            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; bottomMargin = dp(90) }
+            text = "Next"; setTextColor(0xFF448AFF.toInt()); textSize = 22f; gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD); alpha = 0f; translationY = dp(40).toFloat()
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.CENTER; topMargin = dp(80)
+            }
         }
         init {
             addView(next)
+            val continueBtn = GlassButton(context, "Продолжить").apply {
+                layoutParams = LayoutParams(dp(280), dp(62)).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; bottomMargin = dp(70) }
+                alpha = 1f
+                onClick = done
+            }
+            addView(continueBtn)
             next.setOnClickListener {
                 taps++
-                if (taps >= 5) fireworks.burst()
-                else if (taps == 4) android.widget.Toast.makeText(context, "Ещё один…", android.widget.Toast.LENGTH_SHORT).show()
-                postDelayed(done, if (taps >= 5) 900 else 180)
+                next.animate().scaleX(0.9f).scaleY(0.9f).setDuration(80).withEndAction {
+                    next.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+                }.start()
+                if (taps >= 5) {
+                    fireworks.burst()
+                    postDelayed(done, 900)
+                } else if (taps == 4) {
+                    android.widget.Toast.makeText(context, "Ещё один…", android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
