@@ -241,6 +241,73 @@ class VibeIconView @JvmOverloads constructor(
                 for (i in -1..1) c.drawCircle(cx + i * r * 0.42f, cy - r * 0.05f, r * 0.10f, fill)
                 fill.alpha = 255
             }
+            "wifi" -> {
+                c.drawCircle(cx, cy + r * 0.55f, r * 0.11f, fill)
+                for (i in 0..2) {
+                    stroke.color = tint; stroke.strokeWidth = r * 0.13f
+                    c.drawArc(RectF(cx - r * (0.45f + i * 0.28f), cy + r * (0.1f - i * 0.22f), cx + r * (0.45f + i * 0.28f), cy + r * (0.95f + i * 0.22f)), 200f, 140f, false, stroke)
+                }
+            }
+            "bluetooth" -> {
+                c.drawLine(cx - r * 0.2f, cy - r, cx - r * 0.2f, cy + r, stroke)
+                c.drawLine(cx - r * 0.2f, cy - r, cx + r * 0.55f, cy - r * 0.1f, stroke)
+                c.drawLine(cx - r * 0.2f, cy - r * 0.1f, cx + r * 0.55f, cy - r, stroke)
+                c.drawLine(cx - r * 0.2f, cy + r, cx + r * 0.55f, cy + r * 0.1f, stroke)
+                c.drawLine(cx - r * 0.2f, cy + r * 0.1f, cx + r * 0.55f, cy + r, stroke)
+            }
+            "flashlight" -> {
+                c.drawRoundRect(RectF(cx - r * 0.34f, cy - r * 0.2f, cx + r * 0.34f, cy + r), r * 0.12f, r * 0.12f, fill)
+                fill.color = 0xFFFFD54F.toInt()
+                c.drawRoundRect(RectF(cx - r * 0.42f, cy - r * 0.75f, cx + r * 0.42f, cy - r * 0.15f), r * 0.1f, r * 0.1f, fill)
+            }
+            "rotate" -> {
+                stroke.color = tint
+                c.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -40f, 280f, false, stroke)
+                val p = Path().apply { moveTo(cx + r * 0.8f, cy - r * 0.55f); lineTo(cx + r, cy - r * 0.05f); lineTo(cx + r * 0.45f, cy - r * 0.2f); close() }
+                c.drawPath(p, fill)
+            }
+            "airplane" -> {
+                val p = Path().apply {
+                    moveTo(cx, cy - r); lineTo(cx + r * 0.2f, cy - r * 0.1f); lineTo(cx + r, cy + r * 0.25f)
+                    lineTo(cx + r, cy + r * 0.45f); lineTo(cx + r * 0.1f, cy + r * 0.2f); lineTo(cx + r * 0.1f, cy + r * 0.7f)
+                    lineTo(cx + r * 0.45f, cy + r); lineTo(cx - r * 0.45f, cy + r); lineTo(cx - r * 0.1f, cy + r * 0.7f)
+                    lineTo(cx - r * 0.1f, cy + r * 0.2f); lineTo(cx - r, cy + r * 0.45f); lineTo(cx - r, cy + r * 0.25f)
+                    lineTo(cx - r * 0.2f, cy - r * 0.1f); close()
+                }
+                c.drawPath(p, fill)
+            }
+            "mobile" -> {
+                c.drawRoundRect(RectF(cx - r, cy - r * 0.55f, cx + r * 0.45f, cy + r * 0.55f), r * 0.12f, r * 0.12f, stroke)
+                c.drawRoundRect(RectF(cx + r * 0.5f, cy - r * 0.3f, cx + r, cy + r * 0.3f), r * 0.08f, r * 0.08f, fill)
+                c.drawLine(cx - r * 0.7f, cy + r * 0.1f, cx + r * 0.2f, cy + r * 0.1f, stroke)
+            }
+            "powerToggle" -> {
+                stroke.color = tint; stroke.strokeWidth = r * 0.16f
+                c.drawArc(RectF(cx - r * 0.7f, cy - r * 0.7f, cx + r * 0.7f, cy + r * 0.7f), -60f, 300f, false, stroke)
+                c.drawLine(cx, cy - r, cx, cy, stroke)
+            }
+            "dnd" -> {
+                c.drawCircle(cx, cy, r * 0.85f, fill)
+                fill.color = Color.WHITE
+                c.drawRoundRect(RectF(cx - r * 0.5f, cy - r * 0.12f, cx + r * 0.5f, cy + r * 0.12f), r * 0.06f, r * 0.06f, fill)
+            }
+            "location" -> {
+                val p = Path().apply {
+                    moveTo(cx, cy + r); quadraticTo(cx - r * 0.9f, cy - r * 0.2f, cx, cy - r)
+                    quadraticTo(cx + r * 0.9f, cy - r * 0.2f, cx, cy + r); close()
+                }
+                c.drawPath(p, fill)
+                fill.color = Color.WHITE; c.drawCircle(cx, cy - r * 0.15f, r * 0.22f, fill)
+            }
+            "brightness" -> {
+                c.drawCircle(cx, cy, r * 0.35f, fill)
+                stroke.color = tint; stroke.strokeWidth = r * 0.1f
+                for (i in 0 until 8) {
+                    val a = Math.toRadians(i * 45.0)
+                    c.drawLine(cx + Math.cos(a).toFloat() * r * 0.55f, cy + Math.sin(a).toFloat() * r * 0.55f,
+                        cx + Math.cos(a).toFloat() * r * 0.9f, cy + Math.sin(a).toFloat() * r * 0.9f, stroke)
+                }
+            }
             "security", "shield" -> {
                 val p = Path().apply {
                     moveTo(cx, cy - r); lineTo(cx + r * 0.8f, cy - r * 0.6f)
