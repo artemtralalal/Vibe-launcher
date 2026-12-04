@@ -101,7 +101,7 @@ class OnboardingView(
         layoutParams = LayoutParams(dp(84), dp(84)).apply { gravity = Gravity.CENTER }
     }
     private val title = TextView(context).apply {
-        textColor = Color.WHITE
+        setTextColor(Color.WHITE)
         textSize = 30f
         gravity = Gravity.CENTER
         typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -115,7 +115,7 @@ class OnboardingView(
         layoutParams = LayoutParams(dp(120), dp(4)).apply { gravity = Gravity.CENTER; topMargin = dp(180) }
     }
     private val subtitle = TextView(context).apply {
-        textColor = 0xCCFFFFFF.toInt()
+        setTextColor(0xCCFFFFFF.toInt())
         textSize = 15f
         gravity = Gravity.CENTER
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
@@ -131,7 +131,7 @@ class OnboardingView(
     }
     private val next = TextView(context).apply {
         text = "→"
-        textColor = Color.WHITE
+        setTextColor(Color.WHITE)
         textSize = 26f
         gravity = Gravity.CENTER
         background = android.graphics.drawable.GradientDrawable().apply {
@@ -195,13 +195,14 @@ class OnboardingView(
                 icon.kind = "drawer"; icon.tint = 0xFF82E9FF.toInt()
                 title.text = "Рабочий стол"
                 subtitle.text = "С меню приложений или без?"
-                val b1 = Button(context).apply {
-                    text = "С меню приложений"
-                    setOnClickListener { prefs.homeIconsFromDrawer = true; updateChoice(this, b2); next.isEnabled = true }
-                }
+                lateinit var b1: Button
                 val b2 = Button(context).apply {
                     text = "Все иконки на столе"
                     setOnClickListener { prefs.homeIconsFromDrawer = false; updateChoice(this, b1); next.isEnabled = true }
+                }
+                b1 = Button(context).apply {
+                    text = "С меню приложений"
+                    setOnClickListener { prefs.homeIconsFromDrawer = true; updateChoice(this, b2); next.isEnabled = true }
                 }
                 options.addView(b1); options.addView(b2)
                 next.text = "→"
