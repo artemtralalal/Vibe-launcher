@@ -242,9 +242,9 @@ class VibeOnboarding(
             val drawer = PhoneCardView(context, true)
             all.layoutParams = LayoutParams(dp(150), dp(280)).apply { setMargins(dp(8), dp(24), dp(8), 0) }
             drawer.layoutParams = LayoutParams(dp(150), dp(280)).apply { setMargins(dp(8), dp(24), dp(8), 0) }
-            all.selected = true
-            all.onSelect = { all.selected = true; drawer.selected = false; prefs.homeIconsFromDrawer = false; invalidate() }
-            drawer.onSelect = { drawer.selected = true; all.selected = false; prefs.homeIconsFromDrawer = true; invalidate() }
+            all.chosen = true
+            all.onSelect = { all.chosen = true; drawer.chosen = false; prefs.homeIconsFromDrawer = false; invalidate() }
+            drawer.onSelect = { drawer.chosen = true; all.chosen = false; prefs.homeIconsFromDrawer = true; invalidate() }
             row.addView(all); row.addView(drawer); addView(row)
             addView(GlassButton(context, "Продолжить").apply {
                 layoutParams = LayoutParams(dp(280), dp(62)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(28) }
@@ -255,7 +255,7 @@ class VibeOnboarding(
     }
 
     private inner class PhoneCardView(context: Context, private val withDrawer: Boolean) : View(context) {
-        var selected = false
+        var chosen = false
         var onSelect: (() -> Unit)? = null
         private var page = 0f
         private val anim = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -272,9 +272,9 @@ class VibeOnboarding(
             super.onDraw(c)
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             val d = resources.displayMetrics.density
-            p.color = if (selected) 0xFF2962FF.toInt() else 0x33000000
+            p.color = if (chosen) 0xFF2962FF.toInt() else 0x33000000
             p.style = Paint.Style.STROKE; p.strokeWidth = 5f * d
-            p.shader = if (selected) android.graphics.LinearGradient(0f, 0f, width.toFloat(), height.toFloat(),
+            p.shader = if (chosen) android.graphics.LinearGradient(0f, 0f, width.toFloat(), height.toFloat(),
                 intArrayOf(0xFF448AFF.toInt(), 0xFF7C4DFF.toInt()), null, android.graphics.Shader.TileMode.CLAMP) else null
             val r = RectF(4f, 4f, width - 4f, height - 4f)
             c.drawRoundRect(r, 26f * d, 26f * d, p)
