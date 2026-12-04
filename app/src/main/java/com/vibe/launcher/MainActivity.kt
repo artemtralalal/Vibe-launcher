@@ -3772,7 +3772,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.94-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.95-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -5438,8 +5438,8 @@ class MainActivity : AppCompatActivity() {
                         allApps.clear()
                         allApps.addAll(apps)
                         val byKey = apps.associateBy { it.key }
+                        val mode = layoutMode()
                         if (prefs.layoutInitialized || savedPagesFor(mode).isNotEmpty()) {
-                            val mode = layoutMode()
                             val savedDock = savedDockFor(mode).mapNotNull { byKey[it] }.distinctBy { it.key }.take(4)
                             for (i in 0 until 4) dockApps[i] = savedDock.getOrNull(i)
                             val used = dockApps.filterNotNull().map { it.key }.toMutableSet()
