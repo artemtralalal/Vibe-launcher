@@ -373,7 +373,7 @@ class VibeWallpaperView @JvmOverloads constructor(
                     val bw = w / 18f
                     val bh = h * (0.15f + seeds(i + 4) * 0.5f)
                     paint.color = Color.argb(200, 20, 40, 90)
-                    c.drawRect(i * bw, h - bh, bw - 4f, h, paint)
+                    c.drawRect(i * bw, h - bh, bw - 4f, h.toFloat(), paint)
                     paint.color = 0xFFFFD54F.toInt()
                     if (i % 2 == 0) c.drawRect(i * bw + 8f, h - bh + 12f, i * bw + 18f, h - bh + 20f, paint)
                 }
