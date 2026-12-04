@@ -1,7 +1,10 @@
 package com.vibe.launcher
 
 import android.animation.ValueAnimator
+import android.annotation.RequiresApi
 import android.app.Activity
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -41,6 +44,14 @@ class VibeOnboarding(
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    @RequiresApi(31)
+    private fun applyBlurEffect(v: View, radius: Float) {
+        v.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
+    }
+
+    @RequiresApi(31)
+    private fun clearBlurEffect(v: View) { v.setRenderEffect(null) }
     private fun swap(view: View) {
         scene.removeAllViews()
         scene.addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -64,7 +75,7 @@ class VibeOnboarding(
         prefs.welcomeDone = true
         animate().alpha(0f).setDuration(360).withEndAction {
             try { (parent as? FrameLayout)?.removeView(this) } catch (_: Exception) {}
-            onFinish()
+            try { onFinish() } catch (_: Exception) {}
         }.start()
     }
 
@@ -143,8 +154,9 @@ class VibeOnboarding(
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = height * 0.62f; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }
             c.drawText("Vibe", width / 2f, height * 0.72f, p)
             points = mutableListOf()
-            for (y in 0 until bmp.height step 6) for (x in 0 until bmp.width step 6) {
+            for (y in 0 until bmp.height step 8) for (x in 0 until bmp.width step 8) {
                 if (android.graphics.Color.alpha(bmp.getPixel(x, y)) > 100) points.add(x.toFloat() to y.toFloat())
+                if (points.size >= 900) break
             }
             ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 1050
@@ -223,8 +235,8 @@ class VibeOnboarding(
             label.translationY = dp(18).toFloat()
             label.animate().alpha(1f).translationY(0f).setDuration(420).start()
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                label.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(18f, 18f, android.graphics.Shader.TileMode.CLAMP))
-                label.postDelayed({ label.setRenderEffect(null) }, 420)
+                applyBlurEffect(label, 18f)
+                label.postDelayed({ clearBlurEffect(label) }, 420)
             }
             idx++
             postDelayed({ if (parent != null) cycle() }, 1500)
@@ -449,8 +461,8 @@ class VibeOnboarding(
         private fun showBrand() {
             brand.animate().alpha(1f).setDuration(700).start()
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                brand.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(20f, 20f, android.graphics.Shader.TileMode.CLAMP))
-                brand.postDelayed({ brand.setRenderEffect(null) }, 700)
+                applyBlurEffect(brand, 20f)
+                brand.postDelayed({ clearBlurEffect(brand) }, 700)
             }
             postDelayed({ next.animate().alpha(1f).translationY(0f).setDuration(500).start() }, 2000)
         }
