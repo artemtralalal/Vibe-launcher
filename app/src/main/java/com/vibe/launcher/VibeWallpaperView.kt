@@ -91,7 +91,16 @@ class VibeWallpaperView @JvmOverloads constructor(
 
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
-        val w = width; val h = height
+        drawAll(c, width, height)
+    }
+
+    fun snapshot(w: Int, h: Int): android.graphics.Bitmap {
+        val bmp = android.graphics.Bitmap.createBitmap(w.coerceAtLeast(1), h.coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+        drawAll(android.graphics.Canvas(bmp), bmp.width, bmp.height)
+        return bmp
+    }
+
+    private fun drawAll(c: Canvas, w: Int, h: Int) {
         if (w <= 0 || h <= 0) return
         val t = phase
         val drift = sin(t * 6.2831853f) * 10f
