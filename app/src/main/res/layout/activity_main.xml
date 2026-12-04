@@ -520,6 +520,10 @@
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Анимации" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
             </LinearLayout>
+            <LinearLayout android:id="@+id/catRowFine" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_gradient" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Тонкая анимация" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#FFFFFFFF" android:textSize="22sp"/>
+            </LinearLayout>
             <LinearLayout android:id="@+id/catRowHome" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Рабочий стол" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
@@ -685,6 +689,36 @@
                         <SeekBar android:id="@+id/radiusBLSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
                         <SeekBar android:id="@+id/radiusBRSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
                         <Button android:id="@+id/resetCornersBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Сбросить углы"/>
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/catFine" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Тонкая анимация" android:textColor="@color/white" android:textSize="17sp" android:textStyle="bold"/>
+                        <TextView android:id="@+id/finePreviewLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Предпросмотр: окно 100% · отскок 60%" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Размер окна при закрытии/жестах" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/fineWindowSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="40"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Отскок при закрытии" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/fineCloseBounceSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="150"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Отскок после жеста" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/fineGestureBounceSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="150"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Скорость предпросмотра" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/finePreviewSpeedSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="80"/>
+
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Фишки анимаций иконок" android:textColor="@color/white" android:textStyle="bold"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/tweakPressBreath" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Дыхание иконки при нажатии" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/tweakPlaceWave" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Волна при установке иконки" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/tweakCloseSpark" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Искры при закрытии иконки" android:textColor="@color/white"/>
+
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Кастомные иконки при закрытии" android:textColor="@color/white" android:textStyle="bold"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeGearSpinSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Шестерёнка в момент превращения" android:textColor="@color/white"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Длительность прокрутки" android:textColor="#CCFFFFFF"/>
+                        <SeekBar android:id="@+id/closeGearDurationSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="1000"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closePhoneSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Телефон" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeCameraSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Камера (объектив)" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeGallerySwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Галерея (горы и солнце)" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeWeatherSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Погода (солнце из туч)" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeMessagesSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Сообщения (из размытия)" android:textColor="@color/white"/>
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeSecuritySwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Безопасность (щит и молния)" android:textColor="@color/white"/>
+                        <Button android:id="@+id/finePreviewBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Предпросмотр анимации" />
                     </LinearLayout>
 
                     <LinearLayout android:id="@+id/catAnimations" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
@@ -853,6 +887,7 @@
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Живые обои Vibe" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                         <TextView android:id="@+id/wallpaperStyleLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Стиль: ColorOS · градиент 1" android:textColor="#CCFFFFFF"/>
                         <Button android:id="@+id/wallpaperStyleBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Выбрать обои" />
+                        <Button android:id="@+id/applyWallBothBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Применить к столу и экрану блокировки" />
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Луна и Земля меняются утром, днём, вечером и ночью. Градиенты — статичные." android:textColor="#99FFFFFF" android:textSize="12sp"/>
                         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/hyperos4Beta2Switch" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="HyperOS 4 beta 2 (разблокировка)" android:textColor="@color/white"/>
                         <Button android:id="@+id/unlockPreviewBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Предпросмотр разблокировки" />
@@ -941,6 +976,7 @@
                     </LinearLayout>
 
                     <LinearLayout android:id="@+id/catSound" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/volumePanelSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Показывать мини-громкость" android:textColor="@color/white"/>
                         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/unlockSoundSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Звук разблокировки" android:textColor="@color/white"/>
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Звука блокировки экрана нет (системное ограничение). Можно включить звук разблокировки UI." android:textColor="#99FFFFFF" android:textSize="12sp"/>
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Громкость UI" android:textColor="#CCFFFFFF"/>
