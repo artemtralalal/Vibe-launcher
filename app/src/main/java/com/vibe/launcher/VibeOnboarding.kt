@@ -399,7 +399,7 @@ class VibeOnboarding(
             addView(text)
 
             val btn = Button(context).apply {
-                text = "Продолжить"
+                this.text = "Продолжить"
                 setTextColor(Color.WHITE)
                 background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = 28f * resources.displayMetrics.density
