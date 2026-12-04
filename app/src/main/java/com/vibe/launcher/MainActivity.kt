@@ -4005,7 +4005,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.05-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.06-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -5069,7 +5069,7 @@ class MainActivity : AppCompatActivity() {
             val eff = RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP)
             homeContent.setRenderEffect(eff); wallpaperBlurView?.setRenderEffect(eff)
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { homeContent.setRenderEffect(null); wallpaperBlurView?.setRenderEffect(null) }
-        appDrawer.setRenderEffect(null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) appDrawer.setRenderEffect(null)
         appDrawer.alpha = 1f
         appDrawer.translationY = appDrawer.height.toFloat().takeIf { it > 0 } ?: 1400f
         appDrawer.isVisible = true
@@ -5916,6 +5916,9 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                             if (pages.isEmpty()) pages.add(newPage())
+                            if (!prefs.homeIconsFromDrawer && pages.none { p -> p.any { it != null } }) {
+                                applyAutoLayout(apps)
+                            }
                             if (addMissingToHome && !addedPackage.isNullOrBlank()) {
                                 val missing = apps.filter { it.key !in used && it.packageName == addedPackage }
                                 for (app in missing) {
@@ -5932,10 +5935,14 @@ class MainActivity : AppCompatActivity() {
                             renderCurrentPage()
                         } else {
                             for (i in 0 until 4) dockApps[i] = null
-                            pages.clear()
-                            pages.add(newPage())
-                            currentPageIndex = 0
-                            renderCurrentPage()
+                            if (!prefs.homeIconsFromDrawer && apps.isNotEmpty()) {
+                                applyAutoLayout(apps)
+                            } else {
+                                pages.clear()
+                                pages.add(newPage())
+                                currentPageIndex = 0
+                                renderCurrentPage()
+                            }
                         }
                         drawerAdapter.submit(allApps)
                         renderDock()
@@ -7687,6 +7694,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyBlur(enable: Boolean) {
+        if (BuildConfig.LEGACY) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (enable && prefs.blurEnabled && !prefs.powerSaving) {
                 val r = prefs.blurRadius.coerceIn(1f, 60f)
