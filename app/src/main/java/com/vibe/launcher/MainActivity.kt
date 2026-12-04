@@ -63,7 +63,6 @@ class MainActivity : AppCompatActivity() {
     private var quickStartX = 0f
     private var quickStartY = 0f
     private var quickTracking = false
-    private var flashlightOn = false
     private var appWidgetHost: android.appwidget.AppWidgetHost? = null
     private val APPWIDGET_HOST_ID = 1024
     private val REQ_PICK_WIDGET = 7771
@@ -3967,7 +3966,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.96-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 1.97-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -4530,7 +4529,7 @@ class MainActivity : AppCompatActivity() {
             "airplane" -> { try { startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) } catch (_: Exception) {}; reopenQuickSettings() }
             "mobile" -> { try { startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) } catch (_: Exception) {}; reopenQuickSettings() }
             "location" -> { try { startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } catch (_: Exception) {}; reopenQuickSettings() }
-            "power" -> { applyPowerSavingMode(!prefs.powerSaving); reopenQuickSettings() }
+            "power" -> { prefs.powerSaving = !prefs.powerSaving; applyPowerSavingMode(); reopenQuickSettings() }
         }
     }
 
