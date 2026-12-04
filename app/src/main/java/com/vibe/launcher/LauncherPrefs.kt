@@ -165,6 +165,73 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getBoolean("close_custom_security", false)
         set(v) = prefs.edit().putBoolean("close_custom_security", v).apply()
 
+    var advancedTextures: Boolean
+        get() = prefs.getBoolean("advanced_textures", true)
+        set(v) = prefs.edit().putBoolean("advanced_textures", v).apply()
+
+    var quickRadius: Int
+        get() = prefs.getInt("quick_radius", 26)
+        set(v) = prefs.edit().putInt("quick_radius", v.coerceIn(0, 48)).apply()
+    var quickPanelAlpha: Int
+        get() = prefs.getInt("quick_panel_alpha", 88)
+        set(v) = prefs.edit().putInt("quick_panel_alpha", v.coerceIn(20, 100)).apply()
+    var quickTileAlpha: Int
+        get() = prefs.getInt("quick_tile_alpha", 90)
+        set(v) = prefs.edit().putInt("quick_tile_alpha", v.coerceIn(20, 100)).apply()
+    var quickBlur: Int
+        get() = prefs.getInt("quick_blur", 28)
+        set(v) = prefs.edit().putInt("quick_blur", v.coerceIn(0, 80)).apply()
+    var quickBgColor: Int
+        get() = prefs.getInt("quick_bg_color", 0xFF111827.toInt())
+        set(v) = prefs.edit().putInt("quick_bg_color", v).apply()
+    var quickAccent: Int
+        get() = prefs.getInt("quick_accent", 0xFF448AFF.toInt())
+        set(v) = prefs.edit().putInt("quick_accent", v).apply()
+    var quickIconSize: Int
+        get() = prefs.getInt("quick_icon_size", 28)
+        set(v) = prefs.edit().putInt("quick_icon_size", v.coerceIn(18, 44)).apply()
+    var quickSpacing: Int
+        get() = prefs.getInt("quick_spacing", 10)
+        set(v) = prefs.edit().putInt("quick_spacing", v.coerceIn(4, 24)).apply()
+    var quickAnimSpeed: Int
+        get() = prefs.getInt("quick_anim_speed", 100)
+        set(v) = prefs.edit().putInt("quick_anim_speed", v.coerceIn(40, 200)).apply()
+    var quickPhysics: Int
+        get() = prefs.getInt("quick_physics", 100)
+        set(v) = prefs.edit().putInt("quick_physics", v.coerceIn(0, 200)).apply()
+
+    var closeEffectsEnabled: Boolean
+        get() = prefs.getBoolean("close_effects_enabled", false)
+        set(v) = prefs.edit().putBoolean("close_effects_enabled", v).apply()
+    var closeEffect: String
+        get() = prefs.getString("close_effect", "wave") ?: "wave"
+        set(v) = prefs.edit().putString("close_effect", v).apply()
+    var closeEffectIntensity: Int
+        get() = prefs.getInt("close_effect_intensity", 70)
+        set(v) = prefs.edit().putInt("close_effect_intensity", v.coerceIn(0, 100)).apply()
+    var closeEffectSpeed: Int
+        get() = prefs.getInt("close_effect_speed", 100)
+        set(v) = prefs.edit().putInt("close_effect_speed", v.coerceIn(30, 200)).apply()
+    var closeEffectRadius: Int
+        get() = prefs.getInt("close_effect_radius", 120)
+        set(v) = prefs.edit().putInt("close_effect_radius", v.coerceIn(40, 280)).apply()
+    var closeEffectWave: Int
+        get() = prefs.getInt("close_effect_wave", 60)
+        set(v) = prefs.edit().putInt("close_effect_wave", v.coerceIn(0, 100)).apply()
+    var closeEffectParticles: Int
+        get() = prefs.getInt("close_effect_particles", 24)
+        set(v) = prefs.edit().putInt("close_effect_particles", v.coerceIn(4, 60)).apply()
+    var closeEffectFade: Int
+        get() = prefs.getInt("close_effect_fade", 500)
+        set(v) = prefs.edit().putInt("close_effect_fade", v.coerceIn(150, 1500)).apply()
+
+    var lockedApps: String
+        get() = prefs.getString("locked_apps", "") ?: ""
+        set(v) = prefs.edit().putString("locked_apps", v).apply()
+    var appLockTimeout: Int
+        get() = prefs.getInt("app_lock_timeout", 0)
+        set(v) = prefs.edit().putInt("app_lock_timeout", v.coerceIn(0, 60)).apply()
+
     var newCloseAnim: Boolean
         get() = prefs.getBoolean("new_close_anim", true)
         set(v) = prefs.edit().putBoolean("new_close_anim", v).apply()
