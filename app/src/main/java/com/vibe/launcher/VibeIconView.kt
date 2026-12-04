@@ -187,6 +187,75 @@ class VibeIconView @JvmOverloads constructor(
                 c.drawPath(p, fill)
                 fill.alpha = 140; c.drawCircle(cx + r * 0.7f, cy - r * 0.65f, r * 0.2f, fill); fill.alpha = 255
             }
+            "gear" -> {
+                val p = Path()
+                for (i in 0 until 24) {
+                    val a = Math.toRadians(i * 15.0)
+                    val rr = if (i % 2 == 0) r else r * 0.72f
+                    val x = cx + Math.cos(a).toFloat() * rr
+                    val y = cy + Math.sin(a).toFloat() * rr
+                    if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+                }
+                p.close(); c.drawPath(p, fill)
+                fill.color = Color.WHITE; fill.alpha = 60
+                c.drawCircle(cx, cy, r * 0.34f, fill); fill.alpha = 255
+            }
+            "phone" -> {
+                c.drawRoundRect(RectF(cx - r * 0.55f, cy - r, cx + r * 0.55f, cy + r), r * 0.18f, r * 0.18f, fill)
+                fill.color = Color.WHITE; fill.alpha = 90
+                c.drawRoundRect(RectF(cx - r * 0.4f, cy - r * 0.75f, cx + r * 0.4f, cy + r * 0.7f), r * 0.06f, r * 0.06f, fill)
+                fill.alpha = 255
+            }
+            "camera" -> {
+                c.drawRoundRect(RectF(cx - r, cy - r * 0.62f, cx + r, cy + r * 0.72f), r * 0.18f, r * 0.18f, fill)
+                fill.color = Color.WHITE; fill.alpha = 80
+                c.drawCircle(cx, cy, r * 0.42f, fill); fill.alpha = 255
+                fill.color = tint
+                c.drawCircle(cx, cy, r * 0.24f, fill)
+            }
+            "gallery" -> {
+                c.drawRoundRect(RectF(cx - r, cy - r * 0.75f, cx + r, cy + r * 0.8f), r * 0.14f, r * 0.14f, fill)
+                fill.color = 0xFF7C4DFF.toInt()
+                c.drawCircle(cx + r * 0.45f, cy - r * 0.35f, r * 0.15f, fill)
+                fill.color = Color.WHITE
+                val m = Path().apply {
+                    moveTo(cx - r * 0.85f, cy + r * 0.65f); lineTo(cx - r * 0.2f, cy - r * 0.15f)
+                    lineTo(cx + r * 0.85f, cy + r * 0.65f); close()
+                }
+                c.drawPath(m, fill)
+            }
+            "weather" -> {
+                fill.color = Color.WHITE
+                c.drawCircle(cx + r * 0.15f, cy - r * 0.15f, r * 0.38f, fill)
+                fill.color = tint
+                c.drawRoundRect(RectF(cx - r * 0.85f, cy + r * 0.2f, cx + r * 0.5f, cy + r * 0.55f), r * 0.18f, r * 0.18f, fill)
+                c.drawRoundRect(RectF(cx - r * 0.55f, cy + r * 0.45f, cx + r * 0.8f, cy + r * 0.8f), r * 0.18f, r * 0.18f, fill)
+            }
+            "messages" -> {
+                val p = Path().apply {
+                    moveTo(cx - r, cy - r * 0.7f); lineTo(cx + r, cy - r * 0.7f)
+                    lineTo(cx + r * 0.6f, cy + r * 0.5f); lineTo(cx - r * 0.6f, cy + r * 0.5f); close()
+                }
+                c.drawPath(p, fill)
+                fill.color = Color.WHITE; fill.alpha = 100
+                for (i in -1..1) c.drawCircle(cx + i * r * 0.42f, cy - r * 0.05f, r * 0.10f, fill)
+                fill.alpha = 255
+            }
+            "security", "shield" -> {
+                val p = Path().apply {
+                    moveTo(cx, cy - r); lineTo(cx + r * 0.8f, cy - r * 0.6f)
+                    lineTo(cx + r * 0.6f, cy + r * 0.5f); lineTo(cx, cy + r)
+                    lineTo(cx - r * 0.6f, cy + r * 0.5f); lineTo(cx - r * 0.8f, cy - r * 0.6f); close()
+                }
+                c.drawPath(p, fill)
+                fill.color = Color.WHITE
+                val b = Path().apply {
+                    moveTo(cx + r * 0.1f, cy - r * 0.5f); lineTo(cx - r * 0.35f, cy + r * 0.05f)
+                    lineTo(cx - r * 0.02f, cy + r * 0.05f); lineTo(cx - r * 0.15f, cy + r * 0.55f)
+                    lineTo(cx + r * 0.4f, cy - r * 0.08f); lineTo(cx + r * 0.06f, cy - r * 0.08f); close()
+                }
+                c.drawPath(b, fill)
+            }
             else -> c.drawCircle(cx, cy, r * 0.6f, fill)
         }
     }
@@ -242,6 +311,24 @@ class VibeIconView @JvmOverloads constructor(
                 arrow(c, cx + r, cy - r, 45f); arrow(c, cx - r, cy + r, 225f)
             }
             "style" -> c.drawPath(starPath(cx, cy, r, r * 0.36f, 5), stroke)
+            "gear" -> {
+                c.drawCircle(cx, cy, r * 0.72f, stroke)
+                c.drawCircle(cx, cy, r * 0.3f, stroke)
+                for (i in 0 until 8) {
+                    val a = Math.toRadians(i * 45.0)
+                    c.drawLine(cx + Math.cos(a).toFloat() * r * 0.72f, cy + Math.sin(a).toFloat() * r * 0.72f,
+                        cx + Math.cos(a).toFloat() * r, cy + Math.sin(a).toFloat() * r, stroke)
+                }
+            }
+            "shield" -> {
+                val p = Path().apply {
+                    moveTo(cx, cy - r); lineTo(cx + r * 0.8f, cy - r * 0.55f)
+                    lineTo(cx + r * 0.6f, cy + r * 0.5f); lineTo(cx, cy + r)
+                    lineTo(cx - r * 0.6f, cy + r * 0.5f); lineTo(cx - r * 0.8f, cy - r * 0.55f); close()
+                }
+                c.drawPath(p, stroke)
+                c.drawLine(cx + r * 0.15f, cy - r * 0.45f, cx - r * 0.35f, cy + r * 0.1f, stroke)
+            }
             else -> c.drawCircle(cx, cy, r * 0.7f, stroke)
         }
     }
