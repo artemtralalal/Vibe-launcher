@@ -15,6 +15,7 @@ import android.util.AttributeSet
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import java.util.Calendar
+import kotlin.math.cos
 import kotlin.math.sin
 
 /**
@@ -112,6 +113,8 @@ class VibeWallpaperView @JvmOverloads constructor(
             "coloros2" -> drawColorOs(c, w, h, drift, intArrayOf(0xFF0F2027.toInt(), 0xFF2C5364.toInt(), 0xFF7F00FF.toInt()))
             "coloros3" -> drawColorOs(c, w, h, drift, intArrayOf(0xFFFF9A9E.toInt(), 0xFFFECFEF.toInt(), 0xFFA18CD1.toInt()))
             "coloros4" -> drawColorOs(c, w, h, drift, intArrayOf(0xFF0B0F19.toInt(), 0xFF1D2B64.toInt(), 0xFFF8CDDA.toInt()))
+            "galaxy", "underwater", "mountains", "waves", "tunnel", "iceplanet", "pinkspace",
+            "city", "ocean", "particles", "darkmatter", "flowers", "spheres" -> drawPremium(c, w, h, style, drift)
             else -> drawColorOs(c, w, h, drift, intArrayOf(0xFF141E30.toInt(), 0xFF243B55.toInt(), 0xFF6A11CB.toInt()))
         }
         if (lockMode) drawLiquidIce(c, w, h, drift)
@@ -283,6 +286,107 @@ class VibeWallpaperView @JvmOverloads constructor(
             paint.style = Paint.Style.FILL
         }
     }
+
+    private fun drawPremium(c: Canvas, w: Int, h: Int, style: String, drift: Float) {
+        val t = tPhase()
+        val colors = when (style) {
+            "galaxy" -> intArrayOf(0xFF050014, 0xFF3A0088, 0xFFFF4081)
+            "underwater" -> intArrayOf(0xFF001B33, 0xFF007B9E, 0xFF00E5FF)
+            "mountains" -> intArrayOf(0xFF0B1A2A, 0xFF425466, 0xFFB0C4DE)
+            "waves" -> intArrayOf(0xFF0A1128, 0xFF1B3B6F, 0xFF64B5F6)
+            "tunnel" -> intArrayOf(0xFF00000A, 0xFF1A237E, 0xFF7C4DFF)
+            "iceplanet" -> intArrayOf(0xFF00121F, 0xFF1E5A88, 0xFFB3E5FC)
+            "pinkspace" -> intArrayOf(0xFF1A0020, 0xFF880E4F, 0xFFFF80AB)
+            "city" -> intArrayOf(0xFF04070F, 0xFF101B3A, 0xFF2962FF)
+            "ocean" -> intArrayOf(0xFF001A2C, 0xFF006064, 0xFF4DD0E1)
+            "particles" -> intArrayOf(0xFF050510, 0xFF211B44, 0xFFFFD180)
+            "darkmatter" -> intArrayOf(0xFF000000, 0xFF101018, 0xFF5C6BC0)
+            "flowers" -> intArrayOf(0xFF1B0820, 0xFF6A1B9A, 0xFFF48FB1)
+            "spheres" -> intArrayOf(0xFF071018, 0xFF1A3A5C, 0xFF9FA8DA)
+            else -> intArrayOf(0xFF0A0A18, 0xFF2A1B4A, 0xFF7C4DFF)
+        }
+        background(c, w, h, colors)
+        when (style) {
+            "galaxy", "pinkspace", "particles" -> {
+                repeat(90) { i ->
+                    val a = seeds(i) * 6.28f + t * 0.2f
+                    val d = seeds(i + 11) * maxOf(w, h) * 0.7f
+                    val x = w / 2f + cos(a) * d + drift
+                    val y = h / 2f + sin(a) * d
+                    paint.color = Color.argb((80 + seeds(i + 31) * 170).toInt(), 255, 255, 255)
+                    c.drawCircle(x, y, 1f + seeds(i + 5) * 3f, paint)
+                }
+                paint.shader = RadialGradient(w * 0.65f, h * 0.35f, w * 0.4f,
+                    intArrayOf(colors[2], Color.TRANSPARENT), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+                c.drawCircle(w * 0.65f, h * 0.35f, w * 0.4f, paint); paint.shader = null
+            }
+            "waves", "ocean", "underwater" -> {
+                for (i in 0..5) {
+                    paint.color = Color.argb(60 + i * 18, 120, 200, 255)
+                    val y = h * (0.35f + i * 0.11f) + sin(t * 6f + i) * 22f
+                    c.drawRect(0f, y, w.toFloat(), y + 10f * resources.displayMetrics.density, paint)
+                }
+            }
+            "mountains" -> {
+                for (i in 0..3) {
+                    paint.color = Color.argb(180 - i * 30, 160, 190, 220)
+                    val base = h * (0.55f + i * 0.11f)
+                    val p = Path().apply {
+                        moveTo(-50f, base + 200f); lineTo(w * 0.3f, base - 120f - i * 30f)
+                        lineTo(w * 0.62f, base + 40f); lineTo(w + 50f, base - 80f); lineTo(w + 50f, h + 50f); lineTo(-50f, h + 50f); close()
+                    }
+                    c.drawPath(p, paint)
+                }
+            }
+            "tunnel" -> {
+                paint.style = Paint.Style.STROKE
+                for (i in 0..11) {
+                    val r = (i * 0.09f + (t % 0.09f)) * maxOf(w, h)
+                    paint.color = Color.argb((255 - i * 18).coerceAtLeast(0), 130, 120, 255)
+                    paint.strokeWidth = 3f
+                    c.drawCircle(w / 2f + drift, h / 2f, r, paint)
+                }
+                paint.style = Paint.Style.FILL
+            }
+            "iceplanet", "spheres" -> {
+                repeat(7) { i ->
+                    val x = w * seeds(i + 2) + drift * (i + 1)
+                    val y = h * seeds(i + 9)
+                    val r = w * (0.08f + seeds(i + 17) * 0.16f)
+                    paint.shader = RadialGradient(x - r * 0.3f, y - r * 0.3f, r,
+                        intArrayOf(0xFFFFFFFF.toInt(), colors[2], Color.TRANSPARENT), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+                    c.drawCircle(x, y, r, paint); paint.shader = null
+                }
+            }
+            "flowers" -> {
+                repeat(9) { i ->
+                    val x = w * seeds(i + 3); val y = h * seeds(i + 21)
+                    for (j in 0..5) {
+                        val a = j * 1.047f + t
+                        paint.color = Color.argb(120 + i * 10, 244, 143, 177)
+                        c.drawCircle(x + cos(a) * 30f, y + sin(a) * 30f, 16f, paint)
+                    }
+                }
+            }
+            "city" -> {
+                for (i in 0..17) {
+                    val bw = w / 18f
+                    val bh = h * (0.15f + seeds(i + 4) * 0.5f)
+                    paint.color = Color.argb(200, 20, 40, 90)
+                    c.drawRect(i * bw, h - bh, bw - 4f, h, paint)
+                    paint.color = 0xFFFFD54F.toInt()
+                    if (i % 2 == 0) c.drawRect(i * bw + 8f, h - bh + 12f, i * bw + 18f, h - bh + 20f, paint)
+                }
+            }
+            "darkmatter" -> {
+                paint.shader = RadialGradient(w / 2f, h / 2f, maxOf(w, h) * 0.55f,
+                    intArrayOf(Color.TRANSPARENT, 0xFF000000.toInt()), floatArrayOf(0.4f, 1f), Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint); paint.shader = null
+            }
+        }
+    }
+
+    private fun seeds(i: Int): Float = ((i * 0.6180339887f) % 1f).coerceIn(0f, 1f)
 
     private fun tPhase(): Float = phase
     private fun ease(v: Float): Float {
