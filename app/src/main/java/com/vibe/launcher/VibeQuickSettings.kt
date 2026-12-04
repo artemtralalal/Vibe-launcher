@@ -29,16 +29,16 @@ class VibeQuickSettings(
     }
 
     private val items = listOf(
-        "wifi" to "Wi-Fi" to "wifi",
-        "bluetooth" to "Bluetooth" to "bluetooth",
-        "flashlight" to "Фонарик" to "flashlight",
-        "rotate" to "Автоповорот" to "rotate",
-        "airplane" to "Режим полёта" to "airplane",
-        "mobile" to "Мобильная сеть" to "mobile",
-        "power" to "Энергосбережение" to "powerToggle",
-        "dnd" to "Не беспокоить" to "dnd",
-        "location" to "Геолокация" to "location",
-        "brightness" to "Яркость" to "brightness"
+        Triple("wifi", "Wi-Fi", "wifi"),
+        Triple("bluetooth", "Bluetooth", "bluetooth"),
+        Triple("flashlight", "Фонарик", "flashlight"),
+        Triple("rotate", "Автоповорот", "rotate"),
+        Triple("airplane", "Режим полёта", "airplane"),
+        Triple("mobile", "Мобильная сеть", "mobile"),
+        Triple("power", "Энергосбережение", "powerToggle"),
+        Triple("dnd", "Не беспокоить", "dnd"),
+        Triple("location", "Геолокация", "location"),
+        Triple("brightness", "Яркость", "brightness")
     )
 
     var onDismiss: (() -> Unit)? = null
@@ -119,7 +119,7 @@ class VibeQuickSettings(
         val lp = LayoutParams((resources.displayMetrics.widthPixels * 0.92f).toInt(), LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.TOP or Gravity.END
             topMargin = (28 * d).toInt()
-            endMargin = (10 * d).toInt()
+            marginEnd = (10 * d).toInt()
         }
         panel.layoutParams = lp
         addView(panel)
