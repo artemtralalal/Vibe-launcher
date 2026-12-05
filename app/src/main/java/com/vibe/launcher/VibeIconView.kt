@@ -187,6 +187,21 @@ class VibeIconView @JvmOverloads constructor(
                 c.drawPath(p, fill)
                 fill.alpha = 140; c.drawCircle(cx + r * 0.7f, cy - r * 0.65f, r * 0.2f, fill); fill.alpha = 255
             }
+            "miuiGear" -> {
+                fill.color = 0xFF9E9E9E.toInt()
+                c.drawRoundRect(RectF(cx - r, cy - r, cx + r, cy + r), r * 0.22f, r * 0.22f, fill)
+                fill.color = 0xFFFF6B00.toInt()
+                val p = Path()
+                for (i in 0 until 24) {
+                    val a = Math.toRadians(i * 15.0)
+                    val rr = if (i % 2 == 0) r * 0.78f else r * 0.58f
+                    val x = cx + Math.cos(a).toFloat() * rr
+                    val y = cy + Math.sin(a).toFloat() * rr
+                    if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+                }
+                p.close(); c.drawPath(p, fill)
+                fill.color = 0xFFE0E0E0.toInt(); c.drawCircle(cx, cy, r * 0.24f, fill)
+            }
             "gear" -> {
                 val p = Path()
                 for (i in 0 until 24) {
