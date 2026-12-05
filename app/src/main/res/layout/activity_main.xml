@@ -488,6 +488,15 @@
                 android:textColor="#99FFFFFF"
                 android:textSize="14sp" />
 
+            <LinearLayout android:id="@+id/miuiHeaderCards" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical" android:visibility="gone">
+                <TextView android:id="@+id/miuiVersionText" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_horizontal" android:text="MIUI 14.0.2" android:textColor="#FF6B00" android:textSize="16sp" android:textStyle="bold"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                    <TextView android:id="@+id/miuiCardDevice" android:layout_width="0dp" android:layout_height="54dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="#EEEEEE" android:gravity="center" android:text="Vibe Phone" android:textColor="#333333" android:textSize="12sp"/>
+                    <TextView android:id="@+id/miuiCardStorage" android:layout_width="0dp" android:layout_height="54dp" android:layout_weight="1" android:layout_marginStart="5dp" android:layout_marginEnd="5dp" android:background="#EEEEEE" android:gravity="center" android:text="Память 64%" android:textColor="#333333" android:textSize="12sp"/>
+                    <TextView android:id="@+id/miuiCardSecurity" android:layout_width="0dp" android:layout_height="54dp" android:layout_weight="1" android:layout_marginStart="5dp" android:background="#EEEEEE" android:gravity="center" android:text="Защита OK" android:textColor="#333333" android:textSize="12sp"/>
+                </LinearLayout>
+            </LinearLayout>
+
             <LinearLayout android:id="@+id/accountCard" android:layout_width="match_parent" android:layout_height="68dp" android:layout_marginTop="14dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="12dp">
                 <TextView android:id="@+id/accountAvatar" android:layout_width="42dp" android:layout_height="42dp" android:background="@drawable/bg_search_capsule" android:gravity="center" android:text="V" android:textColor="@color/white" android:textSize="20sp" android:textStyle="bold"/>
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:orientation="vertical">
@@ -513,6 +522,10 @@
             </LinearLayout>
             <LinearLayout android:id="@+id/catRowThemes" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Темы" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/catRowSettingsTheme" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Темы настроек" android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#99FFFFFF" android:textSize="22sp"/>
             </LinearLayout>
             <LinearLayout android:id="@+id/catRowAnimations" android:layout_width="match_parent" android:layout_height="64dp" android:background="@drawable/bg_settings_panel" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginBottom="10dp">
@@ -700,6 +713,14 @@
                         <SeekBar android:id="@+id/radiusBLSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
                         <SeekBar android:id="@+id/radiusBRSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
                         <Button android:id="@+id/resetCornersBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Сбросить углы"/>
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/catSettingsTheme" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Темы настроек" android:textColor="@color/white" android:textSize="17sp" android:textStyle="bold"/>
+                        <TextView android:id="@+id/settingsThemeLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Тема: Vibe Standard" android:textColor="#CCFFFFFF" android:textSize="13sp"/>
+                        <Button android:id="@+id/settingsThemeBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Выбрать тему" />
+                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/miuiGearAnimSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MIUI 12: шестерёнка при закрытии" android:textColor="@color/white"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Темы меняют фон, акцент, иконки и поиск настроек. Иконки нарисованы вручную." android:textColor="#99FFFFFF" android:textSize="12sp"/>
                     </LinearLayout>
 
                     <LinearLayout android:id="@+id/catFine" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
