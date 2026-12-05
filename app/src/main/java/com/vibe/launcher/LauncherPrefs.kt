@@ -262,7 +262,7 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getString("settings_theme", "vibe") ?: "vibe"
         set(v) = prefs.edit().putString("settings_theme", v).apply()
     var miuiGearAnim: Boolean
-        get() = prefs.getBoolean("miui_gear_anim", true)
+        get() = prefs.getBoolean("miui_gear_anim", false)
         set(v) = prefs.edit().putBoolean("miui_gear_anim", v).apply()
 
     var newCloseAnim: Boolean
