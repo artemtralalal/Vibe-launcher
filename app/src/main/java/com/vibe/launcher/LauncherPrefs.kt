@@ -239,6 +239,25 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getString("assistant_camera_package", "") ?: ""
         set(v) = prefs.edit().putString("assistant_camera_package", v).apply()
 
+    var earthLocation: String
+        get() = prefs.getString("earth_location", "mountains") ?: "mountains"
+        set(v) = prefs.edit().putString("earth_location", v).apply()
+    var moonLocation: String
+        get() = prefs.getString("moon_location", "craters") ?: "craters"
+        set(v) = prefs.edit().putString("moon_location", v).apply()
+    var aodClockWeight: Int
+        get() = prefs.getInt("aod_clock_weight", 400)
+        set(v) = prefs.edit().putInt("aod_clock_weight", v.coerceIn(100, 900)).apply()
+    var aodClockColor: Int
+        get() = prefs.getInt("aod_clock_color", 0xFFFFFFFF.toInt())
+        set(v) = prefs.edit().putInt("aod_clock_color", v).apply()
+    var aodShowWeather: Boolean
+        get() = prefs.getBoolean("aod_show_weather", false)
+        set(v) = prefs.edit().putBoolean("aod_show_weather", v).apply()
+    var aodDoubleTapMoveClock: Boolean
+        get() = prefs.getBoolean("aod_double_tap_move_clock", true)
+        set(v) = prefs.edit().putBoolean("aod_double_tap_move_clock", v).apply()
+
     var newCloseAnim: Boolean
         get() = prefs.getBoolean("new_close_anim", true)
         set(v) = prefs.edit().putBoolean("new_close_anim", v).apply()
