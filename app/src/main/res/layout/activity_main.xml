@@ -719,7 +719,6 @@
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Темы настроек" android:textColor="@color/white" android:textSize="17sp" android:textStyle="bold"/>
                         <TextView android:id="@+id/settingsThemeLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Тема: Vibe Standard" android:textColor="#CCFFFFFF" android:textSize="13sp"/>
                         <Button android:id="@+id/settingsThemeBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Выбрать тему" />
-                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/miuiGearAnimSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MIUI 12: шестерёнка при закрытии" android:textColor="@color/white"/>
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Темы меняют фон, акцент, иконки и поиск настроек. Иконки нарисованы вручную." android:textColor="#99FFFFFF" android:textSize="12sp"/>
                     </LinearLayout>
 
@@ -740,17 +739,6 @@
                         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/tweakPlaceWave" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Волна при установке иконки" android:textColor="@color/white"/>
                         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/tweakCloseSpark" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Искры при закрытии иконки" android:textColor="@color/white"/>
 
-                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Кастомные иконки при закрытии" android:textColor="@color/white" android:textStyle="bold"/>
-                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeGearSpinSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Шестерёнка в момент превращения" android:textColor="@color/white"/>
-                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Длительность прокрутки" android:textColor="#CCFFFFFF"/>
-                        <SeekBar android:id="@+id/closeGearDurationSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="1000"/>
-                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closePhoneSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Телефон" android:textColor="@color/white"/>
-                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeCameraSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Камера (объектив)" android:textColor="@color/white"/>
-                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeGallerySwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Галерея (горы и солнце)" android:textColor="@color/white"/>
-                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeWeatherSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Погода (солнце из туч)" android:textColor="@color/white"/>
-                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeMessagesSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Сообщения (из размытия)" android:textColor="@color/white"/>
-                        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/closeSecuritySwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Безопасность (щит и молния)" android:textColor="@color/white"/>
-                        <Button android:id="@+id/finePreviewBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Предпросмотр анимации" />
                     </LinearLayout>
 
                     <LinearLayout android:id="@+id/catControl" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
