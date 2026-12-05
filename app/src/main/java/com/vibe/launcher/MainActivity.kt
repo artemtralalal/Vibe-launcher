@@ -1448,15 +1448,6 @@ class MainActivity : AppCompatActivity() {
         bindSwitch(R.id.tweakPressBreath) { prefs.tweakPressBreath = it }
         bindSwitch(R.id.tweakPlaceWave) { prefs.tweakPlaceWave = it }
         bindSwitch(R.id.tweakCloseSpark) { prefs.tweakCloseSpark = it }
-        bindSwitch(R.id.closeGearSpinSwitch) { prefs.closeGearSpin = it }
-        bindSeek(findViewById(R.id.closeGearDurationSeek), prefs.closeGearDuration, 120, 1120) { prefs.closeGearDuration = it }
-        bindSwitch(R.id.closePhoneSwitch) { prefs.closeCustomPhone = it }
-        bindSwitch(R.id.closeCameraSwitch) { prefs.closeCustomCamera = it }
-        bindSwitch(R.id.closeGallerySwitch) { prefs.closeCustomGallery = it }
-        bindSwitch(R.id.closeWeatherSwitch) { prefs.closeCustomWeather = it }
-        bindSwitch(R.id.closeMessagesSwitch) { prefs.closeCustomMessages = it }
-        bindSwitch(R.id.closeSecuritySwitch) { prefs.closeCustomSecurity = it }
-        findViewById<Button?>(R.id.finePreviewBtn)?.setOnClickListener { previewCloseIcons() }
 
         findViewById<SwitchMaterial?>(R.id.assistantSwitch)?.apply { isChecked = prefs.assistantEnabled; setOnCheckedChangeListener { _, c -> prefs.assistantEnabled = c } }
         findViewById<SwitchMaterial?>(R.id.advancedTexturesSwitch)?.apply {
@@ -1529,7 +1520,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.pickIconPackBtn).setOnClickListener { showIconPackPicker() }
         findViewById<Button>(R.id.wallpaperBtn).setOnClickListener { openWallpaperPicker() }
         findViewById<Button?>(R.id.settingsThemeBtn)?.setOnClickListener { showSettingsThemeMenu(it) }
-        findViewById<SwitchMaterial?>(R.id.miuiGearAnimSwitch)?.apply { isChecked = prefs.miuiGearAnim; setOnCheckedChangeListener { _, c -> prefs.miuiGearAnim = c } }
         updateSettingsThemeLabel()
         findViewById<Button?>(R.id.wallpaperStyleBtn)?.setOnClickListener { showWallpaperStylePicker() }
         findViewById<Button?>(R.id.applyWallBothBtn)?.setOnClickListener { applyWallpaperToBoth() }
@@ -4167,7 +4157,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.09-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.10-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -4175,6 +4165,7 @@ class MainActivity : AppCompatActivity() {
                 • Мини-громкость можно выключить в «Звуке».
                 • Три фишки анимаций иконок + кастомные иконки закрытия (шестерёнка, телефон, камера, галерея, погода, сообщения, безопасность) с длительностью прокрутки.
                 • Первый запуск — 5 страниц онбординга со светлым режимом и красивой анимацией входа.
+                • Удалены анимации шестерёнки и кастомных иконок закрытия (галерея, телефон, погода и др.) — вызовы и настройки убраны полностью.
                 • Категория «Темы настроек»: MIUI 14/13, светлый, тёмный, Vibe Standard; кастомное контекстное меню с нарисованными иконками, MIUI-плиточки и версия 14.0.2.
                 • MIUI 12 анимация закрытия шестерёнки настроек — работает и при закрытии жестом.
                 • Исправлены «промельки» Meizu в других обоях (сброс состояния Paint перед каждым кадром) и реакция всех обоев на разблокировку.
@@ -7535,7 +7526,6 @@ class MainActivity : AppCompatActivity() {
                     activeCloseAnims.remove(overlay)
                     try { parent.removeView(overlay) } catch (_: Exception) {}
                     playCloseEffectAt(lastLaunchBounds)
-                    showSettingsGearClose(lastLaunchKey, lastLaunchBounds)
                 }.start()
             return
         }
@@ -7574,7 +7564,6 @@ class MainActivity : AppCompatActivity() {
                     activeCloseAnims.remove(overlay)
                     try { parent.removeView(overlay) } catch (_: Exception) {}
                     playCloseEffectAt(lastLaunchBounds)
-                    showSettingsGearClose(lastLaunchKey, lastLaunchBounds)
                 }.start()
             return
         }
@@ -7654,7 +7643,6 @@ class MainActivity : AppCompatActivity() {
             try { parent.removeView(overlay) } catch (_: Exception) {}
             if (activeCloseAnims.isEmpty()) clearBlur()
             playCloseEffectAt(lastLaunchBounds)
-            showSettingsGearClose(closingKey, lastLaunchBounds)
             bounceTargetIcon(closingKey, arriveRotX, arriveRotY, arriveRz)
             if (targetView.alpha == 0f) targetView.alpha = 1f
             val reopenFolder = closingKey?.takeIf { isFolderKey(it) }?.let { folderIdFromKey(it) }
@@ -7782,7 +7770,6 @@ class MainActivity : AppCompatActivity() {
     private fun bounceTargetIcon(key: String?, arriveRotX: Float = 0f, arriveRotY: Float = 0f, arriveRz: Float = 0f) {
         if (key == null) return
         val view = findIconViewByKey(key) ?: return
-        closeIconKindFor(key)?.let { kind -> showCloseIconOverlay(view, kind, prefs.closeGearDuration.toFloat()) }
         val overshoot = (prefs.closeOvershoot * (prefs.fineCloseBounce / 60f)).coerceIn(0f, 1.5f)
         val arcOn = prefs.closeArcHeight > 10f
         val newClose = prefs.newCloseAnim
