@@ -1528,6 +1528,9 @@ class MainActivity : AppCompatActivity() {
         updateIconPackLabel()
         findViewById<Button>(R.id.pickIconPackBtn).setOnClickListener { showIconPackPicker() }
         findViewById<Button>(R.id.wallpaperBtn).setOnClickListener { openWallpaperPicker() }
+        findViewById<Button?>(R.id.settingsThemeBtn)?.setOnClickListener { showSettingsThemeMenu(it) }
+        findViewById<SwitchMaterial?>(R.id.miuiGearAnimSwitch)?.apply { isChecked = prefs.miuiGearAnim; setOnCheckedChangeListener { _, c -> prefs.miuiGearAnim = c } }
+        updateSettingsThemeLabel()
         findViewById<Button?>(R.id.wallpaperStyleBtn)?.setOnClickListener { showWallpaperStylePicker() }
         findViewById<Button?>(R.id.applyWallBothBtn)?.setOnClickListener { applyWallpaperToBoth() }
         findViewById<Button?>(R.id.earthLocationBtn)?.setOnClickListener {
@@ -1798,6 +1801,7 @@ class MainActivity : AppCompatActivity() {
             quickPanel.isVisible = false; settingsButton.isVisible = false
         }
         setupSettingsNavigation()
+        applySettingsTheme()
         findViewById<Button>(R.id.uninstallLauncherBtn).setOnClickListener {
             try { startActivity(Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:$packageName"))) }
             catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) {} }
@@ -1868,6 +1872,36 @@ class MainActivity : AppCompatActivity() {
                 prefs.closeEffect = closeEffectsList[w].first
                 updateCloseEffectLabel()
             }.show()
+    }
+
+    private fun isSettingsKey(key: String?): Boolean {
+        if (key == null) return false
+        val pkg = findApp(key)?.packageName.orEmpty()
+        return pkg.contains("settings") || key.contains("Settings", true)
+    }
+
+    private fun showSettingsGearClose(key: String?, bounds: IntArray?) {
+        if (!prefs.miuiGearAnim || !isSettingsKey(key)) return
+        val x = bounds?.getOrNull(0)?.toFloat() ?: (root.width / 2f)
+        val y = bounds?.getOrNull(1)?.toFloat() ?: (root.height / 2f)
+        val w = bounds?.getOrNull(2)?.toFloat()?.coerceAtLeast(dp(48).toFloat()) ?: dp(96).toFloat()
+        val gear = VibeIconView(this).apply {
+            kind = "miuiGear"
+            elevation = 220f
+            alpha = 0f; scaleX = 0.7f; scaleY = 0.7f
+            layoutParams = FrameLayout.LayoutParams((w * 1.15f).toInt(), (w * 1.15f).toInt()).apply {
+                leftMargin = (x - w * 0.08f).toInt(); topMargin = (y - w * 0.08f).toInt()
+            }
+        }
+        root.addView(gear)
+        gear.animate().alpha(1f).scaleX(1.05f).scaleY(1.05f).setDuration(180)
+            .setInterpolator(DecelerateInterpolator(2f)).withEndAction {
+                gear.animate().rotation(28f).scaleX(1f).scaleY(1f).setDuration(420)
+                    .setInterpolator(DecelerateInterpolator(2.6f)).withEndAction {
+                        gear.animate().alpha(0f).scaleX(0.92f).scaleY(0.92f).setDuration(220)
+                            .withEndAction { try { root.removeView(gear) } catch (_: Exception) {} }.start()
+                    }.start()
+            }.start()
     }
 
     private fun playCloseEffectAt(bounds: IntArray?) {
@@ -3309,6 +3343,81 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun settingsAccent(): Int = when (prefs.settingsTheme) {
+        "miui14", "miui13" -> 0xFFFF6B00.toInt()
+        else -> prefs.accentColor
+    }
+
+    private fun updateSettingsThemeLabel() {
+        val label = when (prefs.settingsTheme) {
+            "miui14" -> "Xiaomi MIUI 14"
+            "miui13" -> "Xiaomi MIUI 13"
+            "light" -> "Светлый стиль"
+            "dark" -> "Тёмный стиль"
+            else -> "Vibe Standard"
+        }
+        findViewById<TextView?>(R.id.settingsThemeLabel)?.text = "Тема: $label"
+    }
+
+    private fun showSettingsThemeMenu(anchor: View) {
+        val menu = SettingsThemeMenu(this, anchor, settingsAccent()) { key ->
+            prefs.settingsTheme = key
+            updateSettingsThemeLabel()
+            applySettingsTheme()
+        }
+        root.addView(menu, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        menu.bringToFront()
+    }
+
+    private fun applySettingsTheme() {
+        val theme = prefs.settingsTheme
+        val miui = theme == "miui14" || theme == "miui13"
+        val dark = theme == "dark" || theme == "miui14" || theme == "vibe"
+        val light = !dark
+        val bg = when (theme) {
+            "miui14", "dark" -> 0xFF0A0A0C.toInt()
+            "miui13", "light" -> 0xFFF3F3F5.toInt()
+            else -> Color.TRANSPARENT
+        }
+        val card = when (theme) {
+            "miui14", "dark" -> 0xFF1C1C1E.toInt()
+            "miui13", "light" -> 0xFFFFFFFF.toInt()
+            else -> 0x22FFFFFF
+        }
+        val textColor = if (light) 0xFF222222.toInt() else 0xFFFFFFFF.toInt()
+        val subColor = if (light) 0x88000000.toInt() else 0x99FFFFFF.toInt()
+        val accent = settingsAccent()
+
+        findViewById<View?>(R.id.settingsMain)?.setBackgroundColor(bg)
+        findViewById<View?>(R.id.settingsDetail)?.setBackgroundColor(bg)
+        settingsCategoryRows.forEach { (id, _) ->
+            val row = findViewById<LinearLayout?>(id) ?: return@forEach
+            row.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat(); setColor(card)
+            }
+            for (i in 0 until row.childCount) {
+                when (val child = row.getChildAt(i)) {
+                    is VibeIconView -> child.tint = accent
+                    is TextView -> {
+                        if (child.text?.toString() != "›") child.setTextColor(textColor)
+                    }
+                }
+            }
+        }
+        findViewById<View?>(R.id.miuiHeaderCards)?.isVisible = miui
+        findViewById<TextView?>(R.id.miuiVersionText)?.text = if (theme == "miui14") "MIUI 14.0.2" else "MIUI 13.0.2"
+        findViewById<TextView?>(R.id.settingsSearch)?.apply {
+            setTextColor(textColor)
+            setHintTextColor(subColor)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat(); setColor(card)
+            }
+        }
+        findViewById<View?>(R.id.accountCard)?.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat(); setColor(card)
+        }
+    }
+
     private fun updateLocationLabels() {
         val earth = if (prefs.earthLocation == "seaside") "У моря" else "Заснеженные горы"
         val moon = if (prefs.moonLocation == "herodotus") "Геродот" else "Классические кратеры"
@@ -3748,6 +3857,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.catRowGlass).setOnClickListener { showSettingsCategory("glass") }
         findViewById<View>(R.id.catRowShade).setOnClickListener { showSettingsCategory("shade") }
         findViewById<View>(R.id.catRowThemes).setOnClickListener { showSettingsCategory("themes") }
+        findViewById<View>(R.id.catRowSettingsTheme).setOnClickListener { showSettingsCategory("settingstheme") }
         findViewById<View>(R.id.catRowAnimations).setOnClickListener { showSettingsCategory("animations") }
         findViewById<View>(R.id.catRowFine).setOnClickListener { showSettingsCategory("fine") }
         findViewById<View>(R.id.catRowControl).setOnClickListener { showSettingsCategory("control") }
@@ -3933,6 +4043,7 @@ class MainActivity : AppCompatActivity() {
         R.id.catRowGlass to "Liquid Glass",
         R.id.catRowShade to "Шторка уведомлений",
         R.id.catRowThemes to "Темы",
+        R.id.catRowSettingsTheme to "Темы настроек",
         R.id.catRowAnimations to "Анимации",
         R.id.catRowFine to "Тонкая анимация",
         R.id.catRowControl to "Центр управления",
@@ -3955,6 +4066,7 @@ class MainActivity : AppCompatActivity() {
         val main = findViewById<View>(R.id.settingsMain)
         val detail = findViewById<View>(R.id.settingsDetail)
         if (prefs.glassEnabled) { GlassEffect.apply(main, prefs, 20f); GlassEffect.apply(detail, prefs, 20f) }
+        applySettingsTheme()
         main.isVisible = true; detail.isVisible = false
         (main.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.NO_GRAVITY }
         (detail.layoutParams as FrameLayout.LayoutParams).apply { width = FrameLayout.LayoutParams.MATCH_PARENT; height = FrameLayout.LayoutParams.MATCH_PARENT; marginStart = 0; gravity = android.view.Gravity.NO_GRAVITY }
@@ -3970,6 +4082,7 @@ class MainActivity : AppCompatActivity() {
             Triple(R.id.catRowGlass, "glass", 0xFF82E9FF.toInt()),
             Triple(R.id.catRowShade, "shade", 0xFFFFAB91.toInt()),
             Triple(R.id.catRowThemes, "themes", 0xFFF48FB1.toInt()),
+            Triple(R.id.catRowSettingsTheme, "gear", 0xFFFF8A65.toInt()),
             Triple(R.id.catRowAnimations, "anim", 0xFFFFD54F.toInt()),
             Triple(R.id.catRowFine, "style", 0xFFFF8A80.toInt()),
             Triple(R.id.catRowControl, "brightness", 0xFF82E9FF.toInt()),
@@ -4024,6 +4137,7 @@ class MainActivity : AppCompatActivity() {
             "glass" to (R.id.catGlass to "Liquid Glass"),
             "shade" to (R.id.catShade to "Шторка уведомлений"),
             "themes" to (R.id.catThemes to "Темы"),
+            "settingstheme" to (R.id.catSettingsTheme to "Темы настроек"),
             "animations" to (R.id.catAnimations to "Анимации"),
             "fine" to (R.id.catFine to "Тонкая анимация"),
             "control" to (R.id.catControl to "Центр управления"),
@@ -4053,7 +4167,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.07-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.08-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -4061,6 +4175,8 @@ class MainActivity : AppCompatActivity() {
                 • Мини-громкость можно выключить в «Звуке».
                 • Три фишки анимаций иконок + кастомные иконки закрытия (шестерёнка, телефон, камера, галерея, погода, сообщения, безопасность) с длительностью прокрутки.
                 • Первый запуск — 5 страниц онбординга со светлым режимом и красивой анимацией входа.
+                • Категория «Темы настроек»: MIUI 14/13, светлый, тёмный, Vibe Standard; кастомное контекстное меню с нарисованными иконками, MIUI-плиточки и версия 14.0.2.
+                • MIUI 12 анимация закрытия шестерёнки настроек — работает и при закрытии жестом.
                 • Исправлены «промельки» Meizu в других обоях (сброс состояния Paint перед каждым кадром) и реакция всех обоев на разблокировку.
                 • Новые обои: Сатурн с вращением/кольцами/камнями и HyperOS 3 рельеф (жёлтый/тёмный/чёрный).
                 • Земля: локации «горы» и «у моря» с объёмным затенением; Луна: выбор кратеров. Meizu затухает на столе.
@@ -7419,6 +7535,7 @@ class MainActivity : AppCompatActivity() {
                     activeCloseAnims.remove(overlay)
                     try { parent.removeView(overlay) } catch (_: Exception) {}
                     playCloseEffectAt(lastLaunchBounds)
+                    showSettingsGearClose(lastLaunchKey, lastLaunchBounds)
                 }.start()
             return
         }
@@ -7457,6 +7574,7 @@ class MainActivity : AppCompatActivity() {
                     activeCloseAnims.remove(overlay)
                     try { parent.removeView(overlay) } catch (_: Exception) {}
                     playCloseEffectAt(lastLaunchBounds)
+                    showSettingsGearClose(lastLaunchKey, lastLaunchBounds)
                 }.start()
             return
         }
@@ -7536,6 +7654,7 @@ class MainActivity : AppCompatActivity() {
             try { parent.removeView(overlay) } catch (_: Exception) {}
             if (activeCloseAnims.isEmpty()) clearBlur()
             playCloseEffectAt(lastLaunchBounds)
+            showSettingsGearClose(closingKey, lastLaunchBounds)
             bounceTargetIcon(closingKey, arriveRotX, arriveRotY, arriveRz)
             if (targetView.alpha == 0f) targetView.alpha = 1f
             val reopenFolder = closingKey?.takeIf { isFolderKey(it) }?.let { folderIdFromKey(it) }
@@ -7622,6 +7741,7 @@ class MainActivity : AppCompatActivity() {
     private fun closeIconKindFor(key: String?): String? {
         if (key == null) return null
         val pkg = findApp(key)?.packageName.orEmpty()
+        if (prefs.miuiGearAnim && (pkg.contains("settings") || key.contains("Settings", true))) return null
         return when {
             prefs.closeCustomPhone && (pkg.contains("dialer") || pkg.contains("phone") || key.contains("Phone", true)) -> "phone"
             prefs.closeCustomCamera && (pkg.contains("camera") || key.contains("Camera", true)) -> "camera"
