@@ -33,8 +33,11 @@ class VibeWallpaperView @JvmOverloads constructor(
         set(value) { field = value; invalidate() }
     var unlockProgress: Float = 0f
         private set
+    var earthLocation: String = "mountains"
+    var moonLocation: String = "craters"
     private var phase = 0f
     private var nudge = 0f
+    private var unlockPulse = 0f
     private var ambient: ValueAnimator? = null
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -75,9 +78,14 @@ class VibeWallpaperView @JvmOverloads constructor(
             addUpdateListener { unlockProgress = it.animatedValue as Float; postInvalidateOnAnimation() }
             start()
         }
+        ValueAnimator.ofFloat(0f, 1f, 0f).apply {
+            duration = 1250
+            addUpdateListener { unlockPulse = it.animatedValue as Float; postInvalidateOnAnimation() }
+            start()
+        }
     }
 
-    fun resetUnlock() { unlockProgress = 0f; invalidate() }
+    fun resetUnlock() { unlockProgress = 0f; unlockPulse = 0f; invalidate() }
 
     fun nudge(direction: Int) {
         nudge = direction * 16f
@@ -116,6 +124,9 @@ class VibeWallpaperView @JvmOverloads constructor(
 
     private fun drawAll(c: Canvas, w: Int, h: Int) {
         if (w <= 0 || h <= 0) return
+        // Reset all paint state: otherwise Meizu's stroke/glow leaks into other styles.
+        paint.shader = null; paint.alpha = 255; paint.style = Paint.Style.FILL
+        paint.strokeWidth = 1f; paint.maskFilter = null; paint.color = Color.WHITE
         val t = phase
         val drift = sin(t * 6.2831853f) * 10f
 
@@ -123,6 +134,8 @@ class VibeWallpaperView @JvmOverloads constructor(
             "moon" -> drawMoon(c, w, h, drift)
             "earth" -> drawEarth(c, w, h, drift)
             "meizu" -> drawMeizu(c, w, h, drift)
+            "saturn" -> drawSaturn(c, w, h, drift)
+            "relief" -> drawRelief(c, w, h, drift)
             "coloros2" -> drawColorOs(c, w, h, drift, intArrayOf(0xFF0F2027.toInt(), 0xFF2C5364.toInt(), 0xFF7F00FF.toInt()))
             "coloros3" -> drawColorOs(c, w, h, drift, intArrayOf(0xFFFF9A9E.toInt(), 0xFFFECFEF.toInt(), 0xFFA18CD1.toInt()))
             "coloros4" -> drawColorOs(c, w, h, drift, intArrayOf(0xFF0B0F19.toInt(), 0xFF1D2B64.toInt(), 0xFFF8CDDA.toInt()))
@@ -130,7 +143,22 @@ class VibeWallpaperView @JvmOverloads constructor(
             "city", "ocean", "particles", "darkmatter", "flowers", "spheres" -> drawPremium(c, w, h, style, drift)
             else -> drawColorOs(c, w, h, drift, intArrayOf(0xFF141E30.toInt(), 0xFF243B55.toInt(), 0xFF6A11CB.toInt()))
         }
+        if (unlockPulse > 0f) drawUnlockSweep(c, w, h)
         if (lockMode) drawLiquidIce(c, w, h, drift)
+    }
+
+    private fun drawUnlockSweep(c: Canvas, w: Int, h: Int) {
+        val p = unlockPulse
+        paint.style = Paint.Style.STROKE
+        paint.shader = null
+        paint.color = Color.argb(((1f - p) * 90).toInt().coerceIn(0, 255), 255, 255, 255)
+        paint.strokeWidth = (8f + 26f * p) * resources.displayMetrics.density
+        val y = h * (1.15f - p * 1.3f)
+        c.drawLine(-50f, y, w + 50f, y - h * 0.12f, paint)
+        paint.color = Color.argb(((1f - p) * 60).toInt().coerceIn(0, 255), 180, 160, 255)
+        paint.strokeWidth = 5f * resources.displayMetrics.density
+        c.drawLine(-50f, y + 40f, w + 50f, y - h * 0.12f + 40f, paint)
+        paint.style = Paint.Style.FILL
     }
 
     private fun background(c: Canvas, w: Int, h: Int, colors: IntArray) {
@@ -172,7 +200,11 @@ class VibeWallpaperView @JvmOverloads constructor(
         paint.shader = null
 
         val zoom = 1f + p * 2.1f
-        val craters = arrayOf(
+        val craters = if (moonLocation == "herodotus") arrayOf(
+            floatArrayOf(-0.40f, -0.10f, 0.26f), floatArrayOf(0.10f, -0.30f, 0.18f),
+            floatArrayOf(0.38f, 0.10f, 0.20f), floatArrayOf(-0.10f, 0.40f, 0.14f),
+            floatArrayOf(0.22f, -0.02f, 0.09f)
+        ) else arrayOf(
             floatArrayOf(-0.32f, -0.22f, 0.20f), floatArrayOf(0.18f, -0.38f, 0.13f),
             floatArrayOf(0.30f, 0.18f, 0.24f), floatArrayOf(-0.18f, 0.34f, 0.16f),
             floatArrayOf(0.02f, 0.02f, 0.10f)
@@ -221,24 +253,44 @@ class VibeWallpaperView @JvmOverloads constructor(
         if (p > 0.25f) {
             val zoom = (p - 0.25f) / 0.75f
             val baseY = cy + r * 0.3f
-            for (i in -2..2) {
-                val mx = cx + i * r * 0.26f
-                val mh = r * (0.22f + 0.12f * ((i + 2) % 2)) * (0.6f + zoom)
-                val mp = Path().apply {
-                    moveTo(mx - r * 0.20f, baseY + mh)
-                    lineTo(mx, baseY - mh)
-                    lineTo(mx + r * 0.20f, baseY + mh)
-                    close()
+            if (earthLocation == "seaside") {
+                paint.shader = LinearGradient(0f, baseY, 0f, h.toFloat(),
+                    intArrayOf(0xFF26C6DA.toInt(), 0xFF006064.toInt()), null, Shader.TileMode.CLAMP)
+                c.drawRect(0f, baseY, w.toFloat(), h.toFloat(), paint); paint.shader = null
+                paint.color = 0xFFFFE082.toInt()
+                c.drawOval(RectF(cx - r * 1.4f, baseY, cx + r * 0.4f, baseY + r * 0.28f), paint)
+                repeat(4) { i ->
+                    paint.color = Color.argb(70, 255, 255, 255)
+                    val y = baseY + r * (0.12f + i * 0.09f)
+                    c.drawLine(0f, y, w.toFloat(), y - 12f, paint)
                 }
-                paint.color = 0xFF5C6B7A.toInt(); c.drawPath(mp, paint)
-                paint.color = 0xFFF4FAFF.toInt()
-                val cap = Path().apply {
-                    moveTo(mx - r * 0.075f, baseY - mh + mh * 0.42f)
-                    lineTo(mx, baseY - mh)
-                    lineTo(mx + r * 0.075f, baseY - mh + mh * 0.42f)
-                    close()
+            } else {
+                for (i in -2..2) {
+                    val mx = cx + i * r * 0.24f
+                    val mh = r * (0.24f + 0.14f * ((i + 2) % 2)) * (0.6f + zoom)
+                    // shaded side face gives a 3D feel
+                    paint.color = 0xFF37474F.toInt()
+                    val side = Path().apply {
+                        moveTo(mx, baseY - mh); lineTo(mx + r * 0.25f, baseY + mh); lineTo(mx + r * 0.05f, baseY + mh); close()
+                    }
+                    c.drawPath(side, paint)
+                    paint.color = 0xFF78909C.toInt()
+                    val mp = Path().apply {
+                        moveTo(mx - r * 0.22f, baseY + mh)
+                        lineTo(mx, baseY - mh)
+                        lineTo(mx + r * 0.22f, baseY + mh)
+                        close()
+                    }
+                    c.drawPath(mp, paint)
+                    paint.color = 0xFFF4FAFF.toInt()
+                    val cap = Path().apply {
+                        moveTo(mx - r * 0.08f, baseY - mh + mh * 0.40f)
+                        lineTo(mx, baseY - mh)
+                        lineTo(mx + r * 0.08f, baseY - mh + mh * 0.40f)
+                        close()
+                    }
+                    c.drawPath(cap, paint)
                 }
-                c.drawPath(cap, paint)
             }
         }
         paint.color = cols[2]; paint.alpha = 26
@@ -249,7 +301,7 @@ class VibeWallpaperView @JvmOverloads constructor(
         background(c, w, h, intArrayOf(0xFF05060B.toInt(), 0xFF101522.toInt(), 0xFF05060B.toInt()))
         val p = ease(unlockProgress)
         val bx = w / 2f + nudge
-        val by = h * 0.42f + drift * 0.4f
+        val by = h * 0.42f + drift * 0.4f * (1f - unlockProgress)
         val br = w * 0.20f + (w * 0.95f - w * 0.20f) * p
         val inner = intArrayOf(0xFF7C4DFF.toInt(), 0xFF29B6F6.toInt(), 0xFFFF4081.toInt(), 0xFFFFD180.toInt())
         paint.shader = RadialGradient(bx - br * 0.22f, by - br * 0.22f, br,
@@ -297,6 +349,74 @@ class VibeWallpaperView @JvmOverloads constructor(
             paint.strokeWidth = 2f
             c.drawCircle(x, y, r * 0.86f, paint)
             paint.style = Paint.Style.FILL
+        }
+    }
+
+    private fun drawSaturn(c: Canvas, w: Int, h: Int, drift: Float) {
+        background(c, w, h, intArrayOf(0xFF03040C.toInt(), 0xFF141A33.toInt(), 0xFF2E2A55.toInt()))
+        repeat(80) { i ->
+            paint.color = Color.argb((60 + seeds(i) * 180).toInt(), 255, 255, 255)
+            c.drawCircle(w * seeds(i + 3), h * seeds(i + 17), 1f + seeds(i + 29) * 2f, paint)
+        }
+        val p = unlockProgress
+        val cx = w * (0.12f + 0.4f * p) + nudge + drift * (1f - p)
+        val cy = h * (0.78f - 0.3f * p)
+        val r = w * (0.24f + 0.05f * p)
+        val rot = tPhase() * 70f + p * 160f
+
+        // rings behind
+        paint.style = Paint.Style.STROKE
+        for (i in 0..3) {
+            paint.color = Color.argb(170 - i * 25, 220, 205, 170)
+            paint.strokeWidth = (10f + i * 3f) * resources.displayMetrics.density
+            c.drawArc(RectF(cx - r * (1.5f + i * 0.12f), cy - r * (0.42f + i * 0.04f), cx + r * (1.5f + i * 0.12f), cy + r * (0.42f + i * 0.04f)), 0f, 360f, false, paint)
+        }
+        paint.style = Paint.Style.FILL
+        paint.shader = RadialGradient(cx - r * 0.35f, cy - r * 0.35f, r,
+            intArrayOf(0xFFFFE0B2.toInt(), 0xFFD9A066.toInt(), 0xFF6D4C41.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, r, paint); paint.shader = null
+        for (i in 0..6) {
+            val a = rot + i * 0.9f
+            paint.color = 0x44FFFFFF
+            c.drawOval(RectF(cx + Math.cos(a.toDouble()).toFloat() * r * 0.4f - r * 0.25f,
+                cy + Math.sin(a.toDouble()).toFloat() * r * 0.22f - r * 0.08f,
+                cx + Math.cos(a.toDouble()).toFloat() * r * 0.4f + r * 0.25f,
+                cy + Math.sin(a.toDouble()).toFloat() * r * 0.22f + r * 0.08f), paint)
+        }
+        // flying rocks
+        repeat(12) { i ->
+            val a = tPhase() * 6.28f + i * 0.52f
+            val d = r * (1.8f + seeds(i + 5) * 2.4f) + p * 120f
+            val x = cx + Math.cos(a.toDouble()).toFloat() * d
+            val y = cy + Math.sin(a.toDouble()).toFloat() * d * 0.6f
+            paint.color = Color.argb(200, 190, 180, 170)
+            c.drawCircle(x, y, 3f + seeds(i + 11) * 7f, paint)
+        }
+        paint.style = Paint.Style.FILL
+    }
+
+    private fun drawRelief(c: Canvas, w: Int, h: Int, drift: Float) {
+        paint.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(),
+            intArrayOf(0xFFFFC107.toInt(), 0xFF3A2E1A.toInt(), 0xFF000000.toInt()), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint); paint.shader = null
+        val t = tPhase()
+        for (layer in 0..6) {
+            paint.color = Color.argb(30 + layer * 12, 255, 200, 80)
+            val base = h * (0.35f + layer * 0.09f)
+            val wave = sin(t * 5f + layer) * 26f + drift
+            val path = Path().apply {
+                moveTo(0f, base + wave)
+                for (x in 0..w step 40) {
+                    val y = base + sin(x / 160f + t * 3f + layer) * (18f + layer * 6f) - unlockPulse * 90f
+                    lineTo(x.toFloat(), y)
+                }
+                lineTo(w.toFloat(), h.toFloat()); lineTo(0f, h.toFloat()); close()
+            }
+            c.drawPath(path, paint)
+        }
+        if (unlockPulse > 0f) {
+            paint.color = Color.argb((unlockPulse * 120).toInt().coerceIn(0, 255), 255, 235, 180)
+            c.drawRect(0f, h * (1f - unlockPulse), w.toFloat(), h.toFloat(), paint)
         }
     }
 
