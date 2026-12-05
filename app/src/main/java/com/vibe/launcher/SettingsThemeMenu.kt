@@ -60,7 +60,7 @@ class SettingsThemeMenu(
                 textSize = 14f
             }
             val row = LinearLayout(context).apply {
-                orientation = HORIZONTAL
+                orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(12), dp(12), dp(12))
                 minimumHeight = dp(50)
