@@ -258,6 +258,13 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getBoolean("aod_double_tap_move_clock", true)
         set(v) = prefs.edit().putBoolean("aod_double_tap_move_clock", v).apply()
 
+    var settingsTheme: String
+        get() = prefs.getString("settings_theme", "vibe") ?: "vibe"
+        set(v) = prefs.edit().putString("settings_theme", v).apply()
+    var miuiGearAnim: Boolean
+        get() = prefs.getBoolean("miui_gear_anim", true)
+        set(v) = prefs.edit().putBoolean("miui_gear_anim", v).apply()
+
     var newCloseAnim: Boolean
         get() = prefs.getBoolean("new_close_anim", true)
         set(v) = prefs.edit().putBoolean("new_close_anim", v).apply()
