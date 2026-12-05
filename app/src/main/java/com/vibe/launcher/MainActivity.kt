@@ -139,7 +139,7 @@ class MainActivity : AppCompatActivity() {
                 val aw = aodWallpaper
                 if (aw != null) {
                     aw.playUnlock()
-                    root.postDelayed({ stopAodOverlay(); aodWallpaper = null }, 720)
+                    root.postDelayed({ stopAodOverlay(); aodWallpaper = null }, 1400)
                 } else stopAodOverlay()
                 vibeWallpaperView?.lockMode = false
                 vibeWallpaperView?.playUnlock()
@@ -1530,6 +1530,34 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.wallpaperBtn).setOnClickListener { openWallpaperPicker() }
         findViewById<Button?>(R.id.wallpaperStyleBtn)?.setOnClickListener { showWallpaperStylePicker() }
         findViewById<Button?>(R.id.applyWallBothBtn)?.setOnClickListener { applyWallpaperToBoth() }
+        findViewById<Button?>(R.id.earthLocationBtn)?.setOnClickListener {
+            val opts = arrayOf("Заснеженные горы", "У моря")
+            val keys = arrayOf("mountains", "seaside")
+            AlertDialog.Builder(this).setTitle("Локация Земли").setItems(opts) { _, w ->
+                prefs.earthLocation = keys[w]
+                findViewById<Button?>(R.id.earthLocationBtn)?.text = "Локация Земли: ${opts[w]}"
+                vibeWallpaperView?.earthLocation = keys[w]
+                aodWallpaper?.earthLocation = keys[w]
+            }.show()
+        }
+        findViewById<Button?>(R.id.moonLocationBtn)?.setOnClickListener {
+            val opts = arrayOf("Классические кратеры", "Геродот")
+            val keys = arrayOf("craters", "herodotus")
+            AlertDialog.Builder(this).setTitle("Кратеры Луны").setItems(opts) { _, w ->
+                prefs.moonLocation = keys[w]
+                findViewById<Button?>(R.id.moonLocationBtn)?.text = "Кратеры Луны: ${opts[w]}"
+                vibeWallpaperView?.moonLocation = keys[w]
+                aodWallpaper?.moonLocation = keys[w]
+            }.show()
+        }
+        findViewById<SwitchMaterial?>(R.id.aodWeatherSwitch)?.apply { isChecked = prefs.aodShowWeather; setOnCheckedChangeListener { _, c -> prefs.aodShowWeather = c } }
+        bindSeek(findViewById(R.id.aodClockWeightSeek), prefs.aodClockWeight, 100, 900) { prefs.aodClockWeight = it }
+        findViewById<Button?>(R.id.aodClockColorBtn)?.setOnClickListener {
+            val colors = intArrayOf(0xFFFFFFFF.toInt(), 0xFF69F0AE.toInt(), 0xFF82E9FF.toInt(), 0xFFFFD180.toInt(), 0xFFFF80AB.toInt())
+            val names = arrayOf("Белый", "Зелёный", "Голубой", "Тёплый", "Розовый")
+            AlertDialog.Builder(this).setTitle("Цвет часов AOD").setItems(names) { _, w -> prefs.aodClockColor = colors[w] }.show()
+        }
+        updateLocationLabels()
         findViewById<Button?>(R.id.unlockPreviewBtn)?.setOnClickListener {
             vibeWallpaperView?.playUnlock()
             playUnlockAnimation()
@@ -2190,7 +2218,8 @@ class MainActivity : AppCompatActivity() {
                 .show()
             return
         }
-        playLockAnimationThenLock()
+        val delay = if (aodView != null) 3000L else 2000L
+        root.postDelayed({ playLockAnimationThenLock() }, delay)
     }
 
     private fun playLockAnimationThenLock() {
@@ -2375,6 +2404,8 @@ class MainActivity : AppCompatActivity() {
         val container = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val wv = VibeWallpaperView(this).apply {
             style = prefs.wallpaperStyle
+            earthLocation = prefs.earthLocation
+            moonLocation = prefs.moonLocation
             lockMode = true
             layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         }
@@ -2384,10 +2415,9 @@ class MainActivity : AppCompatActivity() {
             val style = prefs.aodStyle
             val now = java.util.Date()
             text = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now)
-            setTextColor(Color.WHITE)
+            setTextColor(prefs.aodClockColor)
             textSize = if (style == "iphone") (prefs.aodClockSize.toFloat() * 1.25f) else prefs.aodClockSize.toFloat()
-            typeface = if (prefs.aodFontBold) android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-                       else android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+            typeface = android.graphics.Typeface.create("sans-serif", prefs.aodClockWeight.coerceIn(100, 900))
             if (style == "nothing") {
                 typeface = android.graphics.Typeface.MONOSPACE
                 letterSpacing = 0.08f
@@ -2410,9 +2440,9 @@ class MainActivity : AppCompatActivity() {
             isVisible = prefs.aodShowDate
         }
         val weather = TextView(this).apply {
-            text = "22°C  Облачно"
+            text = "22°  ☀"
             setTextColor(0x99FFFFFF.toInt()); textSize = 13f
-            isVisible = prefs.aodStyle == "miui13"
+            isVisible = prefs.aodShowWeather
         }
 
         val swipeHint = TextView(this).apply {
@@ -2531,7 +2561,14 @@ class MainActivity : AppCompatActivity() {
                                 if (now - aodLastTap > 600) aodTapCount = 0
                                 aodLastTap = now; aodTapCount++
                                 val need = if (prefs.aodTapToWake == "single") 1 else 2
-                                if (aodTapCount >= need) { aodTapCount = 0; hideAodWithAnimation() }
+                                if (aodTapCount >= need) {
+                                    aodTapCount = 0
+                                    if (prefs.aodDoubleTapMoveClock && need >= 2) {
+                                        col.animate().translationY(dp(150).toFloat()).setDuration(320)
+                                            .setInterpolator(DecelerateInterpolator(2f)).start()
+                                        clock.setTextColor(Color.WHITE)
+                                    } else hideAodWithAnimation()
+                                }
                             }
                             dragging = false
                             true
@@ -3232,6 +3269,8 @@ class MainActivity : AppCompatActivity() {
         "moon" to "Луна 3D · ночь/день",
         "earth" to "Земля 3D · заснеженные горы",
         "meizu" to "Meizu · стеклянный пузырь",
+        "saturn" to "Сатурн · кольца и камни",
+        "relief" to "HyperOS 3 рельеф · жёлтый/чёрный",
         "mono" to "Ч/Б статичные",
         "system" to "Системные обои"
     )
@@ -3244,6 +3283,8 @@ class MainActivity : AppCompatActivity() {
             wallpaperBlurView?.isVisible = true
         } else {
             v.style = style
+            v.earthLocation = prefs.earthLocation
+            v.moonLocation = prefs.moonLocation
             v.isVisible = true
             wallpaperBlurView?.isVisible = false
         }
@@ -3266,6 +3307,13 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             android.widget.Toast.makeText(this, "Не удалось применить обои", android.widget.Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun updateLocationLabels() {
+        val earth = if (prefs.earthLocation == "seaside") "У моря" else "Заснеженные горы"
+        val moon = if (prefs.moonLocation == "herodotus") "Геродот" else "Классические кратеры"
+        findViewById<Button?>(R.id.earthLocationBtn)?.text = "Локация Земли: $earth"
+        findViewById<Button?>(R.id.moonLocationBtn)?.text = "Кратеры Луны: $moon"
     }
 
     private fun updateWallpaperStyleLabel() {
@@ -4005,7 +4053,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.06-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.07-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -4013,6 +4061,10 @@ class MainActivity : AppCompatActivity() {
                 • Мини-громкость можно выключить в «Звуке».
                 • Три фишки анимаций иконок + кастомные иконки закрытия (шестерёнка, телефон, камера, галерея, погода, сообщения, безопасность) с длительностью прокрутки.
                 • Первый запуск — 5 страниц онбординга со светлым режимом и красивой анимацией входа.
+                • Исправлены «промельки» Meizu в других обоях (сброс состояния Paint перед каждым кадром) и реакция всех обоев на разблокировку.
+                • Новые обои: Сатурн с вращением/кольцами/камнями и HyperOS 3 рельеф (жёлтый/тёмный/чёрный).
+                • Земля: локации «горы» и «у моря» с объёмным затенением; Луна: выбор кратеров. Meizu затухает на столе.
+                • AOD: толщина/цвет часов, погода, двойной тап опускает часы и делает их белыми; задержка выключения 2/3 сек и плавный переход 3D-объекта в AOD.
                 • Совместимость с Android 8 (Honor 8C): largeHeap, меньше частиц и bitmap, защита blur API 31, безопасное завершение онбординга.
                 • Исправлены анимации закрытия жестом: эффекты теперь запускаются в точке приземления окна даже без найденной иконки.
                 • Глаз-O стал маленькой чистой буквой O; карточки выбора стола получили подписи и разные анимации; Next рядом с названием, 5 тапов для салюта и отдельная кнопка «Продолжить».
