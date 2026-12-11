@@ -1405,12 +1405,22 @@ class MainActivity : AppCompatActivity() {
         findViewById<SwitchMaterial>(R.id.liquidWobbleSwitch).apply { isChecked = prefs.liquidWobble; setOnCheckedChangeListener { _, c -> prefs.liquidWobble = c } }
         bindSeek(findViewById(R.id.liquidWobbleSeek), prefs.liquidWobbleIntensity, 0, 100) { prefs.liquidWobbleIntensity = it }
         val animPresetBtn = findViewById<Button>(R.id.animPresetBtn)
-        fun updateAnimPresetLabel() { animPresetBtn.text = "Пресет анимации: ${if (prefs.animPreset == "genie") "Джин (macOS)" else "Пользовательская"}" }
+        fun presetLabel(): String = when (prefs.animPreset) {
+            "genie" -> "Джин (macOS)"
+            "ios18" -> "iOS 18 · пружина"
+            "ios18_calm" -> "iOS 18 · плавная"
+            "ios18_energetic" -> "iOS 18 · энергичная"
+            else -> "Пользовательская"
+        }
+        fun updateAnimPresetLabel() { animPresetBtn.text = "Пресет анимации: ${presetLabel()}" }
         updateAnimPresetLabel()
         animPresetBtn.setOnClickListener {
-            val opts = arrayOf("Пользовательская", "Джин (macOS)")
+            val opts = arrayOf("Пользовательская", "Джин (macOS)", "iOS 18 · пружина", "iOS 18 · плавная", "iOS 18 · энергичная")
+            val keys = arrayOf("custom", "genie", "ios18", "ios18_calm", "ios18_energetic")
             AlertDialog.Builder(this).setTitle("Пресет анимации").setItems(opts) { _, w ->
-                prefs.animPreset = if (w == 1) "genie" else "custom"; updateAnimPresetLabel()
+                prefs.animPreset = keys[w]
+                applyAnimPresetValues()
+                updateAnimPresetLabel()
             }.show()
         }
         var updDockStyle2: () -> Unit = {}
@@ -2853,6 +2863,34 @@ class MainActivity : AppCompatActivity() {
         btn?.text = if (on) "Новые анимации: ВКЛ" else "Новые анимации: ВЫКЛ"
     }
 
+    private fun applyAnimPresetValues() {
+        when (prefs.animPreset) {
+            "ios18" -> {
+                prefs.openDuration = 420; prefs.closeDuration = 380
+                prefs.openScale = 0.86f; prefs.closeScale = 0.88f
+                prefs.openOvershoot = 0.75f; prefs.closeOvershoot = 0.65f
+                prefs.closeArcHeight = 260f; prefs.newCloseAnim = true
+                prefs.tiltAnimation = false; prefs.liquidWobble = true
+                prefs.liquidWobbleIntensity = 55
+            }
+            "ios18_calm" -> {
+                prefs.openDuration = 520; prefs.closeDuration = 460
+                prefs.openScale = 0.92f; prefs.closeScale = 0.92f
+                prefs.openOvershoot = 0.35f; prefs.closeOvershoot = 0.35f
+                prefs.closeArcHeight = 180f; prefs.newCloseAnim = true
+                prefs.tiltAnimation = false; prefs.liquidWobble = false
+            }
+            "ios18_energetic" -> {
+                prefs.openDuration = 340; prefs.closeDuration = 320
+                prefs.openScale = 0.78f; prefs.closeScale = 0.82f
+                prefs.openOvershoot = 1.15f; prefs.closeOvershoot = 1.0f
+                prefs.closeArcHeight = 330f; prefs.newCloseAnim = true
+                prefs.tiltAnimation = true; prefs.tiltIntensity = 60
+                prefs.liquidWobble = true; prefs.liquidWobbleIntensity = 80
+            }
+        }
+    }
+
     private fun animPresetSp() = getSharedPreferences("launcher_prefs", MODE_PRIVATE)
 
     private fun builtinAnimPresets(): List<Pair<String, () -> Unit>> = listOf(
@@ -4157,7 +4195,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.10-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.11-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -4165,6 +4203,7 @@ class MainActivity : AppCompatActivity() {
                 • Мини-громкость можно выключить в «Звуке».
                 • Три фишки анимаций иконок + кастомные иконки закрытия (шестерёнка, телефон, камера, галерея, погода, сообщения, безопасность) с длительностью прокрутки.
                 • Первый запуск — 5 страниц онбординга со светлым режимом и красивой анимацией входа.
+                • Пресеты анимаций iOS 18: пружина / плавная / энергичная + жёсткий отскок иконки при закрытии (включая жест).
                 • Удалены анимации шестерёнки и кастомных иконок закрытия (галерея, телефон, погода и др.) — вызовы и настройки убраны полностью.
                 • Категория «Темы настроек»: MIUI 14/13, светлый, тёмный, Vibe Standard; кастомное контекстное меню с нарисованными иконками, MIUI-плиточки и версия 14.0.2.
                 • MIUI 12 анимация закрытия шестерёнки настроек — работает и при закрытии жестом.
@@ -7375,6 +7414,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         overlay.animate().cancel()
+        val openInterpolator: android.view.animation.Interpolator = when (prefs.animPreset) {
+            "genie" -> OvershootInterpolator(0.7f)
+            "ios18" -> OvershootInterpolator(1.4f)
+            "ios18_calm" -> DecelerateInterpolator(1.9f)
+            "ios18_energetic" -> OvershootInterpolator(2.2f)
+            else -> DecelerateInterpolator(1.4f)
+        }
         if (prefs.animPreset == "genie") {
             overlay.pivotX = overlay.width / 2f
             overlay.pivotY = overlay.height / 2f
@@ -7384,7 +7430,7 @@ class MainActivity : AppCompatActivity() {
                 .translationY(prefs.openTranslateY)
                 .rotation(targetRot).rotationX(0f).rotationY(0f)
                 .setDuration(prefs.openDuration.toLong().coerceAtLeast(380L))
-                .setInterpolator(android.view.animation.OvershootInterpolator(0.7f))
+                .setInterpolator(openInterpolator)
                 .withEndAction { if (openAnimating) { openAnimating = false; overlay.isClickable = false; pendingOpenEnd?.invoke(); pendingOpenEnd = null } }
                 .start()
         } else {
@@ -7394,7 +7440,7 @@ class MainActivity : AppCompatActivity() {
                 .translationY(prefs.openTranslateY)
                 .rotation(targetRot).rotationX(0f).rotationY(0f)
                 .setDuration(prefs.openDuration.toLong().coerceAtLeast(380L))
-                .setInterpolator(DecelerateInterpolator(1.4f))
+                .setInterpolator(openInterpolator)
                 .withEndAction { if (openAnimating) { openAnimating = false; overlay.isClickable = false; pendingOpenEnd?.invoke(); pendingOpenEnd = null } }
                 .start()
         }
@@ -7644,6 +7690,7 @@ class MainActivity : AppCompatActivity() {
             if (activeCloseAnims.isEmpty()) clearBlur()
             playCloseEffectAt(lastLaunchBounds)
             bounceTargetIcon(closingKey, arriveRotX, arriveRotY, arriveRz)
+            bounceAtBounds(closingKey, lastLaunchBounds)
             if (targetView.alpha == 0f) targetView.alpha = 1f
             val reopenFolder = closingKey?.takeIf { isFolderKey(it) }?.let { folderIdFromKey(it) }
             if (reopenFolder != null) root.postDelayed({ try { if (!settingsOverlay.isVisible && !appDrawer.isVisible) openFolder(reopenFolder) } catch (_: Exception) {} }, 450)
@@ -7767,6 +7814,31 @@ class MainActivity : AppCompatActivity() {
             }.start()
     }
 
+    private fun bounceAtBounds(key: String?, bounds: IntArray?) {
+        if (key == null || bounds == null) return
+        if (findIconViewByKey(key) != null) return
+        val x = bounds[0].toFloat(); val y = bounds[1].toFloat()
+        val w = bounds[2].toFloat().coerceAtLeast(dp(48).toFloat())
+        val h = bounds[3].toFloat().coerceAtLeast(dp(48).toFloat())
+        val v = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(prefs.accentColor)
+                setStroke(dp(1), 0x66FFFFFF)
+            }
+            alpha = 0f; scaleX = 0.6f; scaleY = 0.6f
+            layoutParams = FrameLayout.LayoutParams(w.toInt(), h.toInt()).apply {
+                leftMargin = x.toInt(); topMargin = y.toInt()
+            }
+        }
+        root.addView(v)
+        v.animate().alpha(0.9f).scaleX(1.15f).scaleY(1.15f).setDuration(260)
+            .setInterpolator(OvershootInterpolator(2f)).withEndAction {
+                v.animate().scaleX(1f).scaleY(1f).alpha(0f).setDuration(220)
+                    .withEndAction { try { root.removeView(v) } catch (_: Exception) {} }.start()
+            }.start()
+    }
+
     private fun bounceTargetIcon(key: String?, arriveRotX: Float = 0f, arriveRotY: Float = 0f, arriveRz: Float = 0f) {
         if (key == null) return
         val view = findIconViewByKey(key) ?: return
@@ -7806,24 +7878,24 @@ class MainActivity : AppCompatActivity() {
                 }.start()
         }
         if (arcOn && overshoot > 0.01f) {
-            val drop = (4f + overshoot * 10f) * resources.displayMetrics.density
-            val startS = (0.92f * iconScale).coerceAtLeast(0.5f)
+            val drop = (8f + overshoot * 16f) * resources.displayMetrics.density
+            val startS = (0.74f * iconScale).coerceAtLeast(0.45f)
             view.scaleX = startS; view.scaleY = startS
             view.translationY = drop
             view.alpha = 1f
             view.animate().scaleX(1f).scaleY(1f).translationY(0f)
-                .setDuration(280)
-                .setInterpolator(OvershootInterpolator(1.0f + overshoot * 0.8f))
+                .setDuration(360)
+                .setInterpolator(OvershootInterpolator(1.5f + overshoot * 1.4f))
                 .withEndAction {
                     if (tiltBounce) { view.rotationX = finalRotX * -0.35f; view.rotationY = finalRotY * -0.35f; view.rotation = finalRotZ * -0.35f; settleTilt() }
                     jellyWobble()
                 }.start()
         } else {
-            val startS = (0.94f * iconScale).coerceAtLeast(0.5f)
+            val startS = (0.80f * iconScale).coerceAtLeast(0.5f)
             view.scaleX = startS; view.scaleY = startS
             view.alpha = 1f
-            view.animate().scaleX(1f).scaleY(1f).setDuration(180)
-                .setInterpolator(DecelerateInterpolator(1.5f))
+            view.animate().scaleX(1f).scaleY(1f).setDuration(280)
+                .setInterpolator(OvershootInterpolator(1.5f + overshoot * 1.2f))
                 .withEndAction { if (tiltBounce) settleTilt(); jellyWobble() }.start()
         }
     }
