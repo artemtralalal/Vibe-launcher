@@ -11,8 +11,8 @@ android {
         applicationId = "com.vibe.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 139
-        versionName = "2.10-beta"
+        versionCode = 140
+        versionName = "2.11-beta"
     }
 
     flavorDimensions += "api"
