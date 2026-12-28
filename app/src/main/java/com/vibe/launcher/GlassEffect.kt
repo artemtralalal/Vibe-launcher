@@ -18,14 +18,17 @@ object GlassEffect {
         uniform float border;
         uniform float4 tint;
         half4 main(float2 coord) {
-            half4 c = content.eval(coord);
             float2 uv = coord / max(size, float2(1.0));
-            float edge = smoothstep(0.0, 0.18, uv.x) * smoothstep(0.0, 0.18, uv.y) *
-                         smoothstep(0.0, 0.18, 1.0-uv.x) * smoothstep(0.0, 0.18, 1.0-uv.y);
+            float edge = smoothstep(0.0, 0.20, uv.x) * smoothstep(0.0, 0.20, uv.y) *
+                         smoothstep(0.0, 0.20, 1.0-uv.x) * smoothstep(0.0, 0.20, 1.0-uv.y);
             float rim = 1.0 - edge;
-            float hl = (1.0 - uv.y) * highlight * 0.30 + rim * border * 0.20;
-            half3 glass = mix(c.rgb, tint.rgb, opacity * 0.35);
-            glass += half3(hl);
+            float2 dir = (uv - float2(0.5, 0.5)) * 2.0;
+            float2 warp = dir * rim * 0.035 * size;
+            half4 c = content.eval(coord + warp);
+            float hl = (1.0 - uv.y) * highlight * 0.34 + rim * border * 0.28;
+            float spec = pow(max(0.0, 1.0 - abs(uv.x + uv.y - 0.85) * 2.4), 3.0) * highlight * 0.16;
+            half3 glass = mix(c.rgb, tint.rgb, opacity * 0.22);
+            glass += half3(hl + spec, hl + spec * 0.85, hl + spec * 1.15);
             return half4(glass, c.a);
         }
     """
@@ -57,10 +60,14 @@ object GlassEffect {
         val topA = (alpha * 0.75f).toInt().coerceIn(20, 220)
         val bg = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.argb(topA, 255,255,255), base)
+            intArrayOf(
+                Color.argb(topA.coerceIn(20, 220), 238, 242, 255),
+                Color.argb((alpha * 0.72f).toInt().coerceIn(20, 220), 196, 180, 255),
+                base
+            )
         ).apply {
             cornerRadius = r
-            setStroke(max(1, (d*1f).toInt()), Color.argb(strokeA, 255,255,255))
+            setStroke(max(1, (d*1.2f).toInt()), Color.argb(strokeA, 235, 240, 255))
         }
         view.background = bg
     }
