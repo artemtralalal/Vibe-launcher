@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- soft halo -->
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M54,18 A36,36 0,1 1,53.9 18 Z" />
+    <!-- home roof -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,28 L82,52 L75,52 L75,78 Q75,82 71,82 L37,82 Q33,82 33,78 L33,52 L26,52 Z" />
+    <!-- door cutout -->
+    <path
+        android:fillColor="#5E35B1"
+        android:pathData="M47,60 L61,60 L61,82 L47,82 Z" />
+    <!-- small Vibe dot -->
+    <path
+        android:fillColor="#B388FF"
+        android:pathData="M54,40 A5,5 0,1 1,53.9 40 Z" />
+</vector>
