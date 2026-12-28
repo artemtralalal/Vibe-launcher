@@ -4195,7 +4195,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.12-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.13-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -6651,7 +6651,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(16), 0, dp(16), dp(10))
-            addView(View(this).apply {
+            addView(View(this@MainActivity).apply {
                 layoutParams = LinearLayout.LayoutParams(0, dp(1), 1f)
                 setBackgroundColor(0x33FFFFFF)
             })
@@ -7609,8 +7609,8 @@ class MainActivity : AppCompatActivity() {
                     activeCloseAnims.remove(overlay)
                     try { parent.removeView(overlay) } catch (_: Exception) {}
                     playCloseEffectAt(lastLaunchBounds)
-                    bounceTargetIcon(closingKey)
-                    bounceAtBounds(closingKey, lastLaunchBounds)
+                    bounceTargetIcon(lastLaunchKey)
+                    bounceAtBounds(lastLaunchKey, lastLaunchBounds)
                 }.start()
             return
         }
@@ -7650,8 +7650,8 @@ class MainActivity : AppCompatActivity() {
                     activeCloseAnims.remove(overlay)
                     try { parent.removeView(overlay) } catch (_: Exception) {}
                     playCloseEffectAt(lastLaunchBounds)
-                    bounceTargetIcon(closingKey)
-                    bounceAtBounds(closingKey, lastLaunchBounds)
+                    bounceTargetIcon(lastLaunchKey)
+                    bounceAtBounds(lastLaunchKey, lastLaunchBounds)
                 }.start()
             return
         }
