@@ -4195,7 +4195,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.11-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.12-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -4203,6 +4203,10 @@ class MainActivity : AppCompatActivity() {
                 • Мини-громкость можно выключить в «Звуке».
                 • Три фишки анимаций иконок + кастомные иконки закрытия (шестерёнка, телефон, камера, галерея, погода, сообщения, безопасность) с длительностью прокрутки.
                 • Первый запуск — 5 страниц онбординга со светлым режимом и красивой анимацией входа.
+                • Новая иконка лаунчера: фиолетовый фон и белый домик Vibe.
+                • Жидкое стекло с искажением/преломлением по краям и сине-фиолетовым бликом.
+                • Контекстное меню в стиле HyperOS: шапка с инфо/свернуть, больше пунктов, пружинное появление.
+                • Не-флагманское закрытие: окно мягко улетает вверх на 10dp и становится прозрачным, отскок сохранён.
                 • Пресеты анимаций iOS 18: пружина / плавная / энергичная + жёсткий отскок иконки при закрытии (включая жест).
                 • Удалены анимации шестерёнки и кастомных иконок закрытия (галерея, телефон, погода и др.) — вызовы и настройки убраны полностью.
                 • Категория «Темы настроек»: MIUI 14/13, светлый, тёмный, Vibe Standard; кастомное контекстное меню с нарисованными иконками, MIUI-плиточки и версия 14.0.2.
@@ -6605,12 +6609,14 @@ class MainActivity : AppCompatActivity() {
         val preview = findViewById<ImageView>(R.id.iconMenuPreview)
         card.removeAllViews()
         card.setOnClickListener { }
-        card.background = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = dp(18).toFloat()
-            setColor(0xF01C1C1E.toInt())
-            setStroke(dp(1), 0x44FFFFFF)
+        card.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0xF0262233.toInt(), 0xF014151B.toInt())
+        ).apply {
+            cornerRadius = dp(22).toFloat()
+            setStroke(dp(1), 0x55B388FF)
         }
-        card.elevation = dp(12).toFloat()
+        card.elevation = dp(16).toFloat()
 
         fun closeMenu(animated: Boolean = true) {
             fun done() {
@@ -6641,6 +6647,31 @@ class MainActivity : AppCompatActivity() {
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
         card.addView(title)
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(16), 0, dp(16), dp(10))
+            addView(View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(1), 1f)
+                setBackgroundColor(0x33FFFFFF)
+            })
+            val info = VibeIconView(this@MainActivity).apply {
+                kind = "about"; tint = 0xCCFFFFFF.toInt()
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginStart = dp(10) }
+                setOnClickListener {
+                    closeMenu(false)
+                    try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+                }
+            }
+            val minus = TextView(this@MainActivity).apply {
+                text = "−"; setTextColor(0xCCFFFFFF.toInt()); textSize = 22f
+                gravity = android.view.Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginStart = dp(8) }
+                setOnClickListener { closeMenu() }
+            }
+            addView(info); addView(minus)
+        }
+        card.addView(headerRow)
 
         menuIconView = view
         view.animate().cancel()
@@ -6731,6 +6762,9 @@ class MainActivity : AppCompatActivity() {
             }
             addOption("На страницу...") { showPageManager(app.key) }
             addOption("Lock App") { showAppLockMenu(app) }
+            addOption("Информация о приложении") {
+                try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+            }
             addOption("Изменить иконку") { showIconEditDialog(app) }
             addOption("Настроить анимацию открытия") { showPerAppAnimEditor(app) }
             addOption("Анимация закрытия") { showCloseAnimPicker(app) }
@@ -6797,7 +6831,9 @@ class MainActivity : AppCompatActivity() {
             if (top < dp(12)) top = dp(12)
             lp.leftMargin = left; lp.topMargin = top
             card.layoutParams = lp
-            card.animate().alpha(1f).scaleX(if (card.scaleX < 1f) card.scaleX else 1f).scaleY(if (card.scaleY < 1f) card.scaleY else 1f).setDuration(180).setInterpolator(DecelerateInterpolator(1.8f)).start()
+            val targetScale = if (card.scaleX < 1f) card.scaleX else 1f
+            card.animate().alpha(1f).scaleX(targetScale).scaleY(targetScale).setDuration(280)
+                .setInterpolator(OvershootInterpolator(1.5f)).start()
             for (i in 0 until card.childCount) {
                 val child = card.getChildAt(i)
                 child.animate().alpha(1f).translationY(0f).setDuration(170)
@@ -7565,13 +7601,16 @@ class MainActivity : AppCompatActivity() {
 
         if (!prefs.flagshipAnimations || prefs.powerSaving) {
             overlay.animate().cancel()
-            scaleHomeForOpen(false, 420)
-            overlay.animate().alpha(0.08f).scaleX(0.28f).scaleY(0.28f)
-                .setDuration(420).setInterpolator(DecelerateInterpolator(1.5f))
+            scaleHomeForOpen(false, 280)
+            overlay.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f)
+                .translationY(overlay.translationY - dp(10).toFloat())
+                .setDuration(230).setInterpolator(DecelerateInterpolator(1.8f))
                 .withEndAction {
                     activeCloseAnims.remove(overlay)
                     try { parent.removeView(overlay) } catch (_: Exception) {}
                     playCloseEffectAt(lastLaunchBounds)
+                    bounceTargetIcon(closingKey)
+                    bounceAtBounds(closingKey, lastLaunchBounds)
                 }.start()
             return
         }
@@ -7603,13 +7642,16 @@ class MainActivity : AppCompatActivity() {
         }
         if (targetView == null) {
             overlay.animate().cancel()
-            scaleHomeForOpen(false, 420)
-            overlay.animate().alpha(0.08f).scaleX(0.28f).scaleY(0.28f)
-                .setDuration(420).setInterpolator(DecelerateInterpolator(1.5f))
+            scaleHomeForOpen(false, 280)
+            overlay.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f)
+                .translationY(overlay.translationY - dp(10).toFloat())
+                .setDuration(230).setInterpolator(DecelerateInterpolator(1.8f))
                 .withEndAction {
                     activeCloseAnims.remove(overlay)
                     try { parent.removeView(overlay) } catch (_: Exception) {}
                     playCloseEffectAt(lastLaunchBounds)
+                    bounceTargetIcon(closingKey)
+                    bounceAtBounds(closingKey, lastLaunchBounds)
                 }.start()
             return
         }
