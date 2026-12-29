@@ -97,7 +97,8 @@ object VibePcShell {
                 addView(TextView(context).apply {
                     val now = java.util.Date()
                     text = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now)
-                    setTextColor(Color.WHITE); textSize = 72f; setTypeface(typeface, android.graphics.Typeface.LIGHT)
+                    setTextColor(Color.WHITE); textSize = 72f
+                    setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL))
                 })
                 addView(TextView(context).apply {
                     text = java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale("ru")).format(java.util.Date())
