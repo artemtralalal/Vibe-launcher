@@ -1,0 +1,25 @@
+# Vibe Pinux / HyperOS console commands
+# Впишите команду в поле «Добавить команду» и нажмите «Отправить в консоль»
+
+pinux --version
+pinux boot --kernel 6.6.30-vibe --quiet
+pinux services start hyperos.core
+pinux services start vibe.glass
+pinux services start vibe.gesture
+pinux services start notification.daemon
+pinux logcat --follow
+pinux pm list packages
+pinux pm clear com.vibe.launcher.cache
+pinux wm size 420x860
+pinux wm density 420
+pinux input swipe 210 780 210 240 300
+pinux input keyevent KEYCODE_HOME
+pinux input keyevent KEYCODE_BACK
+unlock_bootloader
+fastboot devices
+fastboot oem unlock
+adb reboot bootloader
+adb reboot
+reboot
+shutdown
+poweroff
