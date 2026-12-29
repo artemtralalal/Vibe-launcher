@@ -1806,7 +1806,17 @@ class MainActivity : AppCompatActivity() {
             try { startActivity(Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:$packageName"))) }
             catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) {} }
         }
+        val quickIconSpecs = listOf(
+            R.id.quickWallpaper to "desktop", R.id.quickGrid to "dock", R.id.quickSettings to "gear",
+            R.id.quickIcons to "style", R.id.quickWidgets to "glass"
+        )
+        quickIconSpecs.forEach { (id, kind) ->
+            findViewById<LinearLayout?>(id)?.getChildAt(0)?.let { iv ->
+                if (iv is VibeIconView) { iv.kind = kind; iv.tint = 0xFFFFFFFF.toInt() }
+            }
+        }
         findViewById<View>(R.id.quickWallpaper).setOnClickListener { quickPanel.isVisible = false; openWallpaperPicker() }
+        findViewById<View>(R.id.quickGrid).setOnClickListener { quickPanel.isVisible = false; showGridSettingsDialog() }
         findViewById<View>(R.id.quickSettings).setOnClickListener { quickPanel.isVisible = false; showSettingsMain(); settingsOverlay.isVisible = true }
         findViewById<View>(R.id.quickIcons).setOnClickListener { quickPanel.isVisible = false; showIconShapePicker() }
         findViewById<View>(R.id.quickWidgets).setOnClickListener { quickPanel.isVisible = false; requestAddWidget() }
@@ -3400,15 +3410,16 @@ class MainActivity : AppCompatActivity() {
     private fun applySettingsTheme() {
         val theme = prefs.settingsTheme
         val miui = theme == "miui14" || theme == "miui13"
-        val dark = theme == "dark" || theme == "miui14" || theme == "vibe"
+        val dark = theme == "dark" || theme == "vibe"
         val light = !dark
         val bg = when (theme) {
-            "miui14", "dark" -> 0xFF0A0A0C.toInt()
-            "miui13", "light" -> 0xFFF3F3F5.toInt()
+            "dark" -> 0xFF0A0A0C.toInt()
+            "miui14", "miui13", "light" -> 0xFFF3F3F5.toInt()
             else -> Color.TRANSPARENT
         }
         val card = when (theme) {
-            "miui14", "dark" -> 0xFF1C1C1E.toInt()
+            "dark" -> 0xFF1C1C1E.toInt()
+            "miui14" -> 0xFFFBF9FF.toInt()
             "miui13", "light" -> 0xFFFFFFFF.toInt()
             else -> 0x22FFFFFF
         }
@@ -3416,8 +3427,10 @@ class MainActivity : AppCompatActivity() {
         val subColor = if (light) 0x88000000.toInt() else 0x99FFFFFF.toInt()
         val accent = settingsAccent()
 
-        findViewById<View?>(R.id.settingsMain)?.setBackgroundColor(bg)
-        findViewById<View?>(R.id.settingsDetail)?.setBackgroundColor(bg)
+        val bgDrawable = if (theme == "miui14") try { getDrawable(R.drawable.bg_hyper_settings) } catch (_: Exception) { null } else null
+        val resolvedBg = bgDrawable ?: if (bg == Color.TRANSPARENT) null else android.graphics.drawable.ColorDrawable(bg)
+        findViewById<View?>(R.id.settingsMain)?.background = resolvedBg
+        findViewById<View?>(R.id.settingsDetail)?.background = resolvedBg
         settingsCategoryRows.forEach { (id, _) ->
             val row = findViewById<LinearLayout?>(id) ?: return@forEach
             row.background = android.graphics.drawable.GradientDrawable().apply {
@@ -4195,7 +4208,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.13-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.14-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -4203,6 +4216,8 @@ class MainActivity : AppCompatActivity() {
                 • Мини-громкость можно выключить в «Звуке».
                 • Три фишки анимаций иконок + кастомные иконки закрытия (шестерёнка, телефон, камера, галерея, погода, сообщения, безопасность) с длительностью прокрутки.
                 • Первый запуск — 5 страниц онбординга со светлым режимом и красивой анимацией входа.
+                • Полный редизайн нижних кнопок и листа настройки стола: жидкое стекло, нарисованные иконки, пружинное появление и новая кнопка «Сетка» (столбцы/строки).
+                • Тема «HyperOS 4 / MIUI 14» в настройках: светло-фиолетово-голубой градиент, белые карточки, оранжевый акцент, плиточки и версия 14.0.2.
                 • Новая иконка лаунчера: фиолетовый фон и белый домик Vibe.
                 • Жидкое стекло с искажением/преломлением по краям и сине-фиолетовым бликом.
                 • Контекстное меню в стиле HyperOS: шапка с инфо/свернуть, больше пунктов, пружинное появление.
@@ -5925,6 +5940,26 @@ class MainActivity : AppCompatActivity() {
         clearBlur()
     }
 
+    private fun showGridSettingsDialog() {
+        val cols = arrayOf("3","4","5","6")
+        val rows = arrayOf("4","5","6","7","8")
+        AlertDialog.Builder(this).setTitle("Сетка рабочего стола")
+            .setMessage("Столбцы: ${prefs.portraitGridCols} · Строки: ${prefs.homeGridRows}")
+            .setPositiveButton("Столбцы") { _, _ ->
+                AlertDialog.Builder(this).setItems(cols) { _, w ->
+                    prefs.portraitGridCols = w + 3
+                    applyOrientationLayout(); persistLayout(); renderCurrentPage()
+                }.show()
+            }
+            .setNeutralButton("Строки") { _, _ ->
+                AlertDialog.Builder(this).setItems(rows) { _, w ->
+                    prefs.homeGridRows = w + 4
+                    applyOrientationLayout(); persistLayout(); renderCurrentPage()
+                }.show()
+            }
+            .setNegativeButton("Отмена", null).show()
+    }
+
     private fun setupHomeCustomize() {
         val overlay = findViewById<View?>(R.id.homeCustomizeOverlay) ?: return
         overlay.setOnClickListener { hideHomeCustomize() }
@@ -5933,6 +5968,15 @@ class MainActivity : AppCompatActivity() {
         val openWall = { hideHomeCustomize(); openWallpaperPicker() }
         val openWidgets = { hideHomeCustomize(); requestAddWidget() }
         findViewById<View?>(R.id.homeCustomizeAddWidgetBtn)?.setOnClickListener { openWidgets() }
+        listOf(
+            R.id.hcCircleWallpaper to "desktop", R.id.hcCircleGrid to "dock", R.id.hcCircleWidgets to "glass",
+            R.id.hcCircleSettings to "gear", R.id.hcCircleStyle to "style"
+        ).forEach { (id, kind) ->
+            findViewById<FrameLayout?>(id)?.getChildAt(0)?.let { iv ->
+                if (iv is VibeIconView) { iv.kind = kind; iv.tint = 0xFFFFFFFF.toInt() }
+            }
+        }
+        findViewById<View?>(R.id.hcCircleGrid)?.setOnClickListener { hideHomeCustomize(); showGridSettingsDialog() }
         findViewById<View?>(R.id.hcCircleWallpaper)?.setOnClickListener { openWall() }
         findViewById<View?>(R.id.hcCircleWidgets)?.setOnClickListener { openWidgets() }
         findViewById<View?>(R.id.hcCircleSettings)?.setOnClickListener { openDesktopSettings() }
@@ -6030,7 +6074,7 @@ class MainActivity : AppCompatActivity() {
         quickPanel.translationY = 120f
         quickPanel.isVisible = true
         quickPanel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-            .setDuration(260).setInterpolator(DecelerateInterpolator(1.6f)).start()
+            .setDuration(320).setInterpolator(OvershootInterpolator(1.4f)).start()
         settingsButton.isVisible = false
     }
 
@@ -8170,9 +8214,7 @@ class MainActivity : AppCompatActivity() {
         applyDockStyle()
         val glass = prefs.liquidGlass || prefs.blurEnabled
         val cardBg = if (glass) glassBg(24f, if (prefs.lightMode) 0x66 else 0x44, prefs.lightMode) else getDrawable(R.drawable.bg_settings_panel)
-        try { findViewById<View>(R.id.iconMenuCard).background = cardBg } catch (_: Exception) {}
         try { findViewById<View>(R.id.folderCard).background = cardBg } catch (_: Exception) {}
-        try { findViewById<View>(R.id.quickPanel).background = if (glass) glassBg(28f, if (prefs.lightMode) 0x55 else 0x33, prefs.lightMode) else getDrawable(R.drawable.bg_settings_panel) } catch (_: Exception) {}
         val textColor = if (prefs.lightMode) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()
         try { findViewById<TextView>(R.id.folderTitle).setTextColor(textColor) } catch (_: Exception) {}
     }
