@@ -11,8 +11,8 @@ android {
         applicationId = "com.vibe.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 143
-        versionName = "2.14-beta"
+        versionCode = 144
+        versionName = "3.00-beta"
     }
 
     flavorDimensions += "api"
@@ -21,11 +21,19 @@ android {
             dimension = "api"
             versionNameSuffix = "-modern"
             buildConfigField("boolean", "LEGACY", "false")
+            buildConfigField("boolean", "PC", "false")
         }
         create("legacy") {
             dimension = "api"
             versionNameSuffix = "-legacy"
             buildConfigField("boolean", "LEGACY", "true")
+            buildConfigField("boolean", "PC", "false")
+        }
+        create("pc") {
+            dimension = "api"
+            versionNameSuffix = "-pc"
+            buildConfigField("boolean", "LEGACY", "false")
+            buildConfigField("boolean", "PC", "true")
         }
     }
 
