@@ -61,6 +61,8 @@ class MainActivity : AppCompatActivity() {
     private var tetrisOverlay: View? = null
     private var controlCenter: VibeQuickSettings? = null
     private var assistantPanel: View? = null
+    private var pcPhone: View? = null
+    private var pcArrow: View? = null
     private var quickStartX = 0f
     private var quickStartY = 0f
     private var quickTracking = false
@@ -333,6 +335,7 @@ class MainActivity : AppCompatActivity() {
         loadFoldersFromPrefs()
         loadApps()
         setupWelcome()
+        if (BuildConfig.PC) startPcBoot()
         applyPowerSavingMode()
         applyVisualStyle()
         applyRefreshRatePref()
@@ -4208,7 +4211,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAboutInfo() {
         try {
             findViewById<TextView?>(R.id.aboutCardVersion)?.text = "Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 2.14-beta"
+            findViewById<TextView?>(R.id.aboutCardBuild)?.text = "Пакет: ${BuildConfig.APPLICATION_ID} • Сборка: 3.00-beta"
             findViewById<TextView?>(R.id.aboutChangelog)?.text = """
                 • «Тонкая анимация»: красно-фиолетовая категория с ползунками размера окна, отскоков и предпросмотром.
                 • Загрузка иконпака — тетрис-кубики по центру, затем плавное расцветание иконок.
@@ -4216,6 +4219,7 @@ class MainActivity : AppCompatActivity() {
                 • Мини-громкость можно выключить в «Звуке».
                 • Три фишки анимаций иконок + кастомные иконки закрытия (шестерёнка, телефон, камера, галерея, погода, сообщения, безопасность) с длительностью прокрутки.
                 • Первый запуск — 5 страниц онбординга со светлым режимом и красивой анимацией входа.
+                • Третий APK «PC»: бут-анимация Redmi/HyperOS, экран блокировки свайпом, стрелка сверху для панели, док Телефон/Сообщения/Браузер/Камера и встроенное приложение «Телефон».
                 • Полный редизайн нижних кнопок и листа настройки стола: жидкое стекло, нарисованные иконки, пружинное появление и новая кнопка «Сетка» (столбцы/строки).
                 • Тема «HyperOS 4 / MIUI 14» в настройках: светло-фиолетово-голубой градиент, белые карточки, оранжевый акцент, плиточки и версия 14.0.2.
                 • Новая иконка лаунчера: фиолетовый фон и белый домик Vibe.
@@ -5078,6 +5082,8 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
+                    pcPhone != null -> { try { root.removeView(pcPhone) } catch (_: Exception) {}; pcPhone = null }
+                    pcArrow != null && controlCenter != null -> { controlCenter?.dismiss(); controlCenter = null }
                     assistantPanel != null -> { closeAssistantPanel() }
                     aodConfigView != null -> { try { aodConfigView?.animate()?.alpha(0f)?.setDuration(180)?.withEndAction { try { root.removeView(aodConfigView) } catch (_: Exception) {}; aodConfigView = null }?.start() } catch (_: Exception) { aodConfigView = null } }
                     aodView != null -> { hideAodWithAnimation() }
@@ -5305,6 +5311,43 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun startPcBoot() {
+        root.post {
+            val boot = VibePcShell.Boot(this) {
+                if (!prefs.welcomeDone) {
+                    val ob = VibeOnboarding(this, prefs) { showPcLock() }
+                    ob.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+                    root.addView(ob); ob.bringToFront()
+                } else {
+                    showPcLock()
+                }
+            }
+            boot.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            root.addView(boot); boot.bringToFront()
+        }
+    }
+
+    private fun showPcLock() {
+        val lock = VibePcShell.Lock(this) {
+            if (pcArrow == null) {
+                val arrow = VibePcShell.TopArrow(this) { showQuickSettings() }
+                root.addView(arrow); arrow.bringToFront(); pcArrow = arrow
+            }
+        }
+        lock.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        root.addView(lock); lock.bringToFront()
+    }
+
+    private fun openPcPhone() {
+        if (pcPhone != null) return
+        val v = VibePcShell.Phone(this) {
+            try { root.removeView(v) } catch (_: Exception) {}
+            pcPhone = null
+        }
+        v.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        root.addView(v); v.bringToFront(); pcPhone = v
+    }
+
     private fun setupWelcome() {
         val overlay = findViewById<View>(R.id.welcomeOverlay)
         if (!prefs.welcomeDone) {
@@ -5396,6 +5439,24 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Отмена", null)
             .show()
+    }
+
+    private fun applyPcLayout(apps: List<AppEntry>) {
+        if (apps.isEmpty()) return
+        prefs.layoutInitialized = true
+        fun pick(vararg hints: String) = apps.firstOrNull { a -> hints.any { h -> a.label.lowercase().contains(h) || a.packageName.lowercase().contains(h) } }
+        dockApps[0] = pick("телефон", "dialer", "phone")
+        dockApps[1] = pick("сообщ", "messages", "sms")
+        dockApps[2] = pick("браузер", "chrome", "browser")
+        dockApps[3] = pick("камер", "camera")
+        val used = dockApps.filterNotNull().map { it.key }.toMutableSet()
+        pages.clear()
+        val rest = apps.filter { it.key !in used }
+        if (rest.isEmpty()) pages.add(newPage()) else rest.chunked(pageSize).forEach { chunk ->
+            val p = newPage(); chunk.forEachIndexed { i, a -> p[i] = a }; pages.add(p)
+        }
+        currentPageIndex = 0
+        renderCurrentPage(); renderDock(); persistLayout()
     }
 
     private fun applyAutoLayout(selected: List<AppEntry> = allApps.toList()) {
@@ -6181,7 +6242,9 @@ class MainActivity : AppCompatActivity() {
                             renderCurrentPage()
                         } else {
                             for (i in 0 until 4) dockApps[i] = null
-                            if (!prefs.homeIconsFromDrawer && apps.isNotEmpty()) {
+                            if (BuildConfig.PC && apps.isNotEmpty()) {
+                                applyPcLayout(apps)
+                            } else if (!prefs.homeIconsFromDrawer && apps.isNotEmpty()) {
                                 applyAutoLayout(apps)
                             } else {
                                 pages.clear()
@@ -7362,6 +7425,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchApp(app: AppEntry, iconView: View, fromDrawer: Boolean) {
+        if (BuildConfig.PC && (app.packageName.contains("dialer") || app.packageName.contains("phone") || app.label.lowercase().contains("телефон"))) {
+            openPcPhone()
+            return
+        }
         loadAppAnimIfAny(app.key)
         val intent = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
@@ -8214,6 +8281,9 @@ class MainActivity : AppCompatActivity() {
         applyDockStyle()
         val glass = prefs.liquidGlass || prefs.blurEnabled
         val cardBg = if (glass) glassBg(24f, if (prefs.lightMode) 0x66 else 0x44, prefs.lightMode) else getDrawable(R.drawable.bg_settings_panel)
+        try {
+            findViewById<View>(R.id.gestureBar)?.setBackgroundColor(if (prefs.lightMode) 0xFF111111.toInt() else 0xFFFFFFFF.toInt())
+        } catch (_: Exception) {}
         try { findViewById<View>(R.id.folderCard).background = cardBg } catch (_: Exception) {}
         val textColor = if (prefs.lightMode) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()
         try { findViewById<TextView>(R.id.folderTitle).setTextColor(textColor) } catch (_: Exception) {}
