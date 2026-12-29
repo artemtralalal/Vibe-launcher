@@ -18,7 +18,7 @@ class SettingsThemeMenu(
 ) : FrameLayout(context) {
 
     private val items = listOf(
-        Triple("miui14", "Xiaomi MIUI 14", "style"),
+        Triple("miui14", "HyperOS 4 / MIUI 14", "style"),
         Triple("miui13", "Xiaomi MIUI 13", "themes"),
         Triple("light", "Светлый стиль", "brightness"),
         Triple("dark", "Тёмный стиль", "powerToggle"),
