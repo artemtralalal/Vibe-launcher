@@ -26,8 +26,8 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Build modern + legacy debug APK
-        run: gradle assembleModernDebug assembleLegacyDebug
+      - name: Build modern + legacy + pc debug APK
+        run: gradle assembleModernDebug assembleLegacyDebug assemblePcDebug
 
       - name: Upload modern APK
         uses: actions/upload-artifact@v4
@@ -41,6 +41,12 @@ jobs:
           name: vibe-launcher-legacy
           path: app/build/outputs/apk/legacy/debug/*.apk
 
+      - name: Upload pc APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vibe-launcher-pc
+          path: app/build/outputs/apk/pc/debug/*.apk
+
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         if: github.ref == 'refs/heads/main'
@@ -52,9 +58,10 @@ jobs:
           body: |
             Официальный релиз Vibe Launcher.
 
-            Два APK:
+            Три APK:
             - app-modern-debug.apk — для Android 13-16 (полные эффекты, blur, glass).
-            - app-legacy-debug.apk — для Android 8-12 (упрощённые эффекты, без тяжёлого blur, исправлены вылет меню приложений и отсутствие иконок на столе).
+            - app-legacy-debug.apk — для Android 8-12 (упрощённые эффекты, без тяжёлого blur).
+            - app-pc-debug.apk — для ПК/эмулятора/планшета: бут-анимация, экран блокировки, док и встроенное приложение «Телефон».
 
             Исправления:
             - Меню приложений больше не вылетает на Android 8: убран вызов setRenderEffect вне проверки версии.
@@ -62,3 +69,4 @@ jobs:
           files: |
             app/build/outputs/apk/modern/debug/*.apk
             app/build/outputs/apk/legacy/debug/*.apk
+            app/build/outputs/apk/pc/debug/*.apk
