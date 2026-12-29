@@ -1,0 +1,53 @@
+name: Build Windows EXE
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pyinstaller
+
+      - name: Make icon
+        run: python pc/make_icon.py pc/icon.ico
+
+      - name: Build EXE
+        run: >
+          pyinstaller --onefile --windowed --clean
+          --name VibeLauncherPC
+          --icon pc/icon.ico
+          --add-data "pc/commands.txt;."
+          pc/vibe_launcher_pc.py
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vibe-launcher-pc-exe
+          path: dist/VibeLauncherPC.exe
+
+      - name: Publish EXE to latest release
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: latest
+          name: "Vibe Launcher"
+          prerelease: false
+          make_latest: true
+          files: |
+            dist/VibeLauncherPC.exe
+            pc/commands.txt
